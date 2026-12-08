@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Gestionador: cobranza de carteras, clientes y gestiones">
+  <title>Gestionador</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="img/logo-32.png">
+  <link rel="icon" type="image/png" sizes="96x96" href="img/logo-96.png">
+  <link rel="apple-touch-icon" href="img/logo-180.png">
+  <meta name="theme-color" content="#3d0475">
+  <link rel="stylesheet" href="css/styles.css">
+  <script src="js/vendor/xlsx.full.min.js" defer></script>
+  <script src="js/db.js" defer></script>
+  <script src="js/utils.js" defer></script>
+  <script src="js/admin.js" defer></script>
+  <script src="js/gestor.js" defer></script>
+  <script src="js/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#contenido">Saltar al contenido principal</a>
+
+  <header class="topbar">
+    <div class="topbar-in">
+      <p class="marca"><span class="marca-icono"><img src="img/logo-96.png" alt="" width="40" height="40"></span> Gestionador</p>
+      <nav id="nav-vistas" class="nav-vistas" aria-label="Cambiar de vista" hidden>
+        <button type="button" data-vista="admin" aria-pressed="false">Administración</button>
+        <button type="button" data-vista="gestor" aria-pressed="false">Gestión</button>
+      </nav>
+      <div id="sesion" class="sesion" hidden>
+        <span id="sesion-info"></span>
+        <button type="button" id="btn-salir" class="btn btn-claro btn-sm">Cerrar sesión</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="contenido" tabindex="-1">
+
+    <!-- ================= INGRESO ================= -->
+    <section id="vista-login" class="vista vista-login" aria-labelledby="titulo-login">
+      <div class="login-layout">
+      <div class="login-hero">
+        <img class="hero-logo" src="img/logo-256.png" alt="" width="72" height="72">
+        <p class="hero-kicker">Gestión de cartera</p>
+        <p class="hero-titulo">Toda su cobranza, organizada en un solo lugar.</p>
+        <ul class="hero-lista">
+          <li><span class="ico ico-empresas" aria-hidden="true"></span> Carteras por empresa con su logo</li>
+          <li><span class="ico ico-telefono" aria-hidden="true"></span> Registro de cada gestión y acuerdo</li>
+          <li><span class="ico ico-chat" aria-hidden="true"></span> WhatsApp a cada cliente con un clic</li>
+          <li><span class="ico ico-informe" aria-hidden="true"></span> Informes en Excel y PDF</li>
+        </ul>
+      </div>
+      <form id="form-login" class="card card-login" novalidate>
+        <h1 id="titulo-login" tabindex="-1">Ingreso a Gestionador</h1>
+        <p class="ayuda login-sub">Elija su perfil para continuar.</p>
+        <fieldset>
+          <legend>Seleccione su perfil</legend>
+          <div class="opcion">
+            <input type="radio" id="rol-gestor" name="rol" value="gestor" checked>
+            <label for="rol-gestor">Gestionador</label>
+          </div>
+          <div class="opcion">
+            <input type="radio" id="rol-admin" name="rol" value="admin">
+            <label for="rol-admin">Administrador</label>
+          </div>
+        </fieldset>
+        <div class="campo">
+          <label for="login-nombre">Su nombre <span class="req" aria-hidden="true">*</span></label>
+          <input id="login-nombre" type="text" required aria-required="true" autocomplete="name">
+        </div>
+        <div class="campo" id="campo-clave" hidden>
+          <label for="login-clave">Clave de administrador <span class="req" aria-hidden="true">*</span></label>
+          <input id="login-clave" type="password" autocomplete="current-password" aria-describedby="login-clave-ayuda">
+          <p id="login-clave-ayuda" class="ayuda">Clave inicial: <strong>admin123</strong>. Cámbiela en Configuración.</p>
+        </div>
+        <button type="submit" class="btn btn-bloque">Ingresar</button>
+      </form>
+      </div>
+    </section>
+
+    <!-- ================= ADMINISTRADOR ================= -->
+    <section id="vista-admin" class="vista" aria-labelledby="titulo-admin" hidden>
+      <div class="encabezado-vista">
+        <h1 id="titulo-admin" tabindex="-1">Panel de administración</h1>
+        <p class="ayuda">Cargue carteras, administre clientes y descargue informes.</p>
+      </div>
+      <nav class="subnav" aria-label="Secciones de administración">
+        <ul>
+          <li><a href="#sec-empresas">Empresas</a></li>
+          <li><a href="#sec-clientes">Clientes</a></li>
+          <li><a href="#sec-informes">Informes</a></li>
+          <li><a href="#sec-config">Configuración</a></li>
+        </ul>
+      </nav>
+
+      <!-- Empresas -->
+      <section id="sec-empresas" class="card" aria-labelledby="h-empresas">
+        <h2 id="h-empresas" tabindex="-1"><span class="ico-chip" aria-hidden="true"><span class="ico ico-empresas"></span></span>Empresas y carteras</h2>
+        <form id="form-cartera" novalidate>
+          <fieldset>
+            <legend id="legend-cartera">Nueva empresa</legend>
+            <input type="hidden" id="cart-id">
+            <div class="grid-campos">
+              <div class="campo">
+                <label for="cart-nombre">Nombre de la empresa <span class="req" aria-hidden="true">*</span></label>
+                <input id="cart-nombre" type="text" required aria-required="true" autocomplete="organization">
+              </div>
+              <div class="campo">
+                <label for="cart-nit">NIT</label>
+                <input id="cart-nit" type="text" inputmode="numeric">
+              </div>
+              <div class="campo">
+                <label for="cart-logo">Logo de la empresa</label>
+                <input id="cart-logo" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif" aria-describedby="cart-logo-ayuda">
+                <p id="cart-logo-ayuda" class="ayuda">PNG, JPG, WEBP o SVG. Máximo 2 MB.</p>
+                <div class="logo-preview">
+                  <img id="cart-logo-preview" alt="Vista previa del logo" hidden>
+                  <button type="button" id="btn-quitar-logo" class="btn btn-sec btn-sm" hidden>Quitar logo</button>
+                </div>
+              </div>
+              <div class="campo campo-ancho">
+                <label for="cart-plantilla">Mensaje de WhatsApp para esta cartera</label>
+                <textarea id="cart-plantilla" rows="3" aria-describedby="cart-plantilla-ayuda"></textarea>
+                <p id="cart-plantilla-ayuda" class="ayuda">Puede usar: {nombre}, {cedula}, {empresa}, {capital}, {honorarios}, {iva}, {total}.</p>
+              </div>
+            </div>
+          </fieldset>
+          <div class="acciones">
+            <button type="submit" class="btn" id="btn-guardar-cartera">Guardar empresa</button>
+            <button type="button" class="btn btn-sec" id="btn-cancelar-cartera" hidden>Cancelar edición</button>
+          </div>
+        </form>
+        <div id="lista-carteras" class="mt"></div>
+      </section>
+
+      <!-- Clientes -->
+      <section id="sec-clientes" class="card" aria-labelledby="h-clientes">
+        <h2 id="h-clientes" tabindex="-1"><span class="ico-chip chip-verde" aria-hidden="true"><span class="ico ico-clientes"></span></span>Clientes de la cartera</h2>
+        <div class="campo campo-select">
+          <label for="admin-cartera">Cartera seleccionada</label>
+          <select id="admin-cartera"></select>
+        </div>
+        <p id="admin-sin-cartera" class="vacio">Primero cree una empresa para poder cargar su cartera.</p>
+        <div id="admin-cabecera" class="cabecera-cartera"></div>
+
+        <div id="admin-panel-clientes">
+          <div class="grid-2">
+            <form id="form-cliente" class="subcard" novalidate>
+              <fieldset>
+                <legend id="legend-cliente">Agregar cliente</legend>
+                <input type="hidden" id="cli-id">
+                <div class="grid-campos">
+                  <div class="campo">
+                    <label for="cli-cedula">Cédula <span class="req" aria-hidden="true">*</span></label>
+                    <input id="cli-cedula" type="text" inputmode="numeric" required aria-required="true">
+                  </div>
+                  <div class="campo">
+                    <label for="cli-nombre">Nombre completo <span class="req" aria-hidden="true">*</span></label>
+                    <input id="cli-nombre" type="text" required aria-required="true">
+                  </div>
+                  <div class="campo">
+                    <label for="cli-telefono">Celular / WhatsApp</label>
+                    <input id="cli-telefono" type="tel" inputmode="tel" autocomplete="off" aria-describedby="cli-telefono-ayuda">
+                    <p id="cli-telefono-ayuda" class="ayuda">Si es de Colombia, basta con los 10 dígitos.</p>
+                  </div>
+                  <div class="campo">
+                    <label for="cli-correo">Correo electrónico</label>
+                    <input id="cli-correo" type="email" autocomplete="off">
+                  </div>
+                  <div class="campo">
+                    <label for="cli-capital">Valor capital <span class="req" aria-hidden="true">*</span></label>
+                    <input id="cli-capital" type="text" inputmode="decimal" required aria-required="true">
+                  </div>
+                  <div class="campo">
+                    <label for="cli-estado">Estado judicial <span class="req" aria-hidden="true">*</span></label>
+                    <select id="cli-estado" required aria-required="true" aria-describedby="cli-estado-ayuda">
+                      <option value="">Seleccione…</option>
+                      <option value="prejuridico">Prejurídico (15 %)</option>
+                      <option value="juridico">Jurídico (20 %)</option>
+                    </select>
+                    <p id="cli-estado-ayuda" class="ayuda">Honorarios sobre el capital: <span class="etiqueta est-prejuridico">Prejurídico 15 %</span> <span class="etiqueta est-juridico">Jurídico 20 %</span></p>
+                  </div>
+                  <div class="campo">
+                    <label for="cli-honorarios">Valor honorarios</label>
+                    <input id="cli-honorarios" type="text" inputmode="decimal" aria-describedby="cli-honorarios-ayuda">
+                    <p id="cli-honorarios-ayuda" class="ayuda">Elija el estado judicial para calcularlos. Puede ajustarlos a mano.</p>
+                  </div>
+                  <div class="campo">
+                    <label for="cli-iva">IVA</label>
+                    <div class="input-con-boton">
+                      <input id="cli-iva" type="text" inputmode="decimal">
+                      <button type="button" id="btn-calc-iva" class="btn btn-sec btn-sm">Calcular 19 %<span class="visually-hidden"> sobre honorarios</span></button>
+                    </div>
+                  </div>
+                  <div class="campo">
+                    <span class="etiqueta-campo" id="cli-total-label">Total a pagar</span>
+                    <output id="cli-total" class="total" aria-labelledby="cli-total-label">$ 0</output>
+                  </div>
+                </div>
+              </fieldset>
+              <div class="acciones">
+                <button type="submit" class="btn" id="btn-guardar-cliente">Guardar cliente</button>
+                <button type="button" class="btn btn-sec" id="btn-cancelar-cliente" hidden>Cancelar edición</button>
+              </div>
+            </form>
+
+            <form id="form-importar" class="subcard" novalidate>
+              <fieldset>
+                <legend><span class="ico ico-subir" aria-hidden="true"></span> Cargar cartera desde archivo</legend>
+                <p id="imp-ayuda" class="ayuda">Archivo de Excel (.xls o .xlsx) o CSV con las columnas: cedula, nombre, telefono, correo, capital, estado (prejuridico o juridico), honorarios, iva. Si honorarios viene vacío, se calcula según el estado (15 % o 20 % del capital). Se lee la primera hoja del libro.</p>
+                <div class="campo">
+                  <label for="imp-archivo">Archivo de Excel o CSV <span class="req" aria-hidden="true">*</span></label>
+                  <input id="imp-archivo" type="file" accept=".xls,.xlsx,.csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" aria-describedby="imp-ayuda">
+                </div>
+                <div class="opcion">
+                  <input type="checkbox" id="imp-iva">
+                  <label for="imp-iva">Calcular IVA (19 %) sobre honorarios cuando venga vacío</label>
+                </div>
+                <div class="opcion">
+                  <input type="checkbox" id="imp-actualizar">
+                  <label for="imp-actualizar">Actualizar clientes que ya existen (misma cédula)</label>
+                </div>
+              </fieldset>
+              <div class="acciones">
+                <button type="submit" class="btn">Importar clientes</button>
+                <button type="button" class="btn btn-sec" id="btn-plantilla">Descargar plantilla Excel</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="barra-tabla">
+            <div class="campo">
+              <label for="admin-buscar">Buscar cliente</label>
+              <input id="admin-buscar" type="search" placeholder="Cédula o nombre" aria-describedby="admin-conteo">
+            </div>
+            <p id="admin-conteo" class="conteo" aria-live="polite"></p>
+          </div>
+          <div id="admin-tabla-clientes" class="tabla-wrap" tabindex="0" role="region" aria-label="Tabla de clientes de la cartera"></div>
+        </div>
+      </section>
+
+      <!-- Informes -->
+      <section id="sec-informes" class="card" aria-labelledby="h-informes">
+        <h2 id="h-informes" tabindex="-1"><span class="ico-chip chip-morado" aria-hidden="true"><span class="ico ico-informe"></span></span>Informes</h2>
+        <p id="inf-sin-cartera" class="vacio">Seleccione una cartera para generar informes.</p>
+        <div id="inf-panel">
+          <div class="campo campo-select">
+            <label for="inf-mes">Mes para contar gestiones</label>
+            <input id="inf-mes" type="month">
+          </div>
+          <div class="grid-2">
+            <div class="subcard">
+              <h3>Informe general de la cartera</h3>
+              <p class="ayuda">Datos de cada cliente, su última gestión y la cantidad de gestiones del mes elegido.</p>
+              <div class="acciones">
+                <button type="button" id="inf-gen-csv" class="btn">Descargar Excel (CSV)</button>
+                <button type="button" id="inf-gen-pdf" class="btn btn-sec">Ver e imprimir / PDF</button>
+              </div>
+            </div>
+            <div class="subcard">
+              <h3>Informe individual de un cliente</h3>
+              <p class="ayuda mb">Datos del cliente y el detalle de cada gestión realizada.</p>
+              <div class="grid-campos selectores-informe">
+                <div class="campo">
+                  <label for="inf-empresa">Empresa</label>
+                  <select id="inf-empresa"></select>
+                </div>
+                <div class="campo">
+                  <label for="inf-cliente">Cliente</label>
+                  <select id="inf-cliente"></select>
+                </div>
+              </div>
+              <div class="acciones">
+                <button type="button" id="inf-ind-csv" class="btn">Descargar Excel (.xls)</button>
+                <button type="button" id="inf-ind-pdf" class="btn btn-sec">Ver e imprimir / PDF</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Configuración -->
+      <section id="sec-config" class="card" aria-labelledby="h-config">
+        <h2 id="h-config" tabindex="-1"><span class="ico-chip chip-gris" aria-hidden="true"><span class="ico ico-ajustes"></span></span>Configuración y respaldo</h2>
+        <div class="grid-2">
+          <form id="form-clave" class="subcard" novalidate>
+            <fieldset>
+              <legend>Cambiar clave de administrador</legend>
+              <div class="campo">
+                <label for="clave-nueva">Nueva clave <span class="req" aria-hidden="true">*</span></label>
+                <input id="clave-nueva" type="password" autocomplete="new-password" aria-describedby="clave-ayuda">
+                <p id="clave-ayuda" class="ayuda">Mínimo 6 caracteres.</p>
+              </div>
+              <div class="campo">
+                <label for="clave-confirmar">Confirmar clave <span class="req" aria-hidden="true">*</span></label>
+                <input id="clave-confirmar" type="password" autocomplete="new-password">
+              </div>
+            </fieldset>
+            <div class="acciones"><button type="submit" class="btn">Guardar clave</button></div>
+          </form>
+          <form id="form-restaurar" class="subcard" novalidate>
+            <fieldset>
+              <legend>Respaldo de la base de datos</legend>
+              <p class="ayuda">Los datos se guardan en este navegador. Descargue un respaldo con frecuencia.</p>
+              <div class="acciones"><button type="button" id="btn-exportar" class="btn">Descargar respaldo</button></div>
+              <div class="campo">
+                <label for="res-archivo">Restaurar desde respaldo (.json)</label>
+                <input id="res-archivo" type="file" accept=".json,application/json">
+              </div>
+            </fieldset>
+            <div class="acciones"><button type="submit" class="btn btn-peligro">Restaurar respaldo</button></div>
+          </form>
+        </div>
+      </section>
+    </section>
+
+    <!-- ================= GESTIONADOR ================= -->
+    <section id="vista-gestor" class="vista" aria-labelledby="titulo-gestor" hidden>
+      <div class="encabezado-vista">
+        <h1 id="titulo-gestor" tabindex="-1">Gestión de cartera</h1>
+        <p class="ayuda">Consulte a sus clientes, registre gestiones y escríbales por WhatsApp.</p>
+      </div>
+      <p id="gestor-sin-cartera" class="vacio card" hidden>Aún no hay carteras cargadas. El administrador debe crear una empresa y cargar sus clientes.</p>
+      <div id="gestor-panel">
+        <div class="card">
+          <div class="filtros">
+            <div class="campo">
+              <label for="gestor-cartera">Cartera</label>
+              <select id="gestor-cartera"></select>
+            </div>
+            <div class="campo">
+              <label for="gestor-buscar">Buscar cliente</label>
+              <input id="gestor-buscar" type="search" placeholder="Cédula o nombre" aria-describedby="gestor-conteo">
+            </div>
+            <div class="campo">
+              <label for="gestor-filtro">Filtrar por última gestión</label>
+              <select id="gestor-filtro"></select>
+            </div>
+          </div>
+          <div id="gestor-cabecera" class="cabecera-cartera"></div>
+        </div>
+        <p id="gestor-conteo" class="conteo" aria-live="polite"></p>
+        <div id="gestor-tabla" class="tabla-wrap card" tabindex="0" role="region" aria-label="Tabla de clientes para gestionar"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Ventana de gestión -->
+  <dialog id="dlg-gestion" aria-labelledby="dlg-titulo">
+    <div class="dlg-cab">
+      <h2 id="dlg-titulo">Gestión del cliente</h2>
+      <button type="button" id="dlg-cerrar" class="btn-icono" aria-label="Cerrar ventana de gestión">&times;</button>
+    </div>
+    <div id="dlg-cliente" class="dlg-cliente"></div>
+    <form id="form-gestion" novalidate>
+      <fieldset id="fs-tipo" aria-describedby="tipo-error">
+        <legend>Tipo de contacto <span class="req" aria-hidden="true">*</span></legend>
+        <div id="opciones-tipo" class="opciones-tipo"></div>
+        <p id="tipo-error" class="error-campo"></p>
+      </fieldset>
+      <div id="campos-acuerdo" class="grid-campos" hidden>
+        <div class="campo">
+          <label for="gestion-fecha-compromiso">Fecha de pago acordada</label>
+          <input id="gestion-fecha-compromiso" type="date">
+        </div>
+        <div class="campo">
+          <label for="gestion-valor">Valor acordado</label>
+          <input id="gestion-valor" type="text" inputmode="decimal">
+        </div>
+      </div>
+      <div class="campo">
+        <label for="gestion-nota">Nota de gestión <span class="req" aria-hidden="true">*</span></label>
+        <textarea id="gestion-nota" rows="4" required aria-required="true"></textarea>
+      </div>
+      <div class="acciones">
+        <button type="submit" class="btn">Guardar gestión</button>
+        <button type="button" id="dlg-wa" class="btn btn-wa">Enviar WhatsApp</button>
+      </div>
+    </form>
+    <h3 id="h-historial">Historial de gestiones</h3>
+    <ol id="dlg-historial" class="historial" aria-labelledby="h-historial"></ol>
+  </dialog>
+
+  <div id="aviso" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+  <div id="alerta" class="toast toast-error" role="alert" aria-atomic="true"></div>
+</body>
+</html>
