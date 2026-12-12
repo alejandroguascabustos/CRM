@@ -5,10 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Gestionador: cobranza de carteras, clientes y gestiones">
   <title>Gestionador</title>
-  <link rel="icon" type="image/png" sizes="32x32" href="img/logo-32.png">
-  <link rel="icon" type="image/png" sizes="96x96" href="img/logo-96.png">
-  <link rel="apple-touch-icon" href="img/logo-180.png">
-  <meta name="theme-color" content="#3d0475">
+  <link rel="icon" type="image/svg+xml" href="img/logo-c.svg">
+  <meta name="theme-color" content="#ffffff">
   <link rel="stylesheet" href="css/styles.css">
   <script src="js/vendor/xlsx.full.min.js" defer></script>
   <script src="js/db.js" defer></script>
@@ -20,16 +18,25 @@
 <body>
   <a class="skip-link" href="#contenido">Saltar al contenido principal</a>
 
-  <header class="topbar">
+  <header class="topbar sidebar">
     <div class="topbar-in">
-      <p class="marca"><span class="marca-icono"><img src="img/logo-96.png" alt="" width="40" height="40"></span> Gestionador</p>
+      <p class="marca"><span class="marca-icono"><img src="img/logo-c.svg" alt="" width="40" height="40"></span> Gestionador</p>
       <nav id="nav-vistas" class="nav-vistas" aria-label="Cambiar de vista" hidden>
         <button type="button" data-vista="admin" aria-pressed="false">Administración</button>
         <button type="button" data-vista="gestor" aria-pressed="false">Gestión</button>
       </nav>
+      <nav id="subnav-admin" class="subnav" aria-label="Secciones de administración" hidden>
+        <p class="sidebar-titulo" aria-hidden="true">Secciones</p>
+        <ul>
+          <li><a href="#sec-empresas"><span class="ico ico-empresas" aria-hidden="true"></span>Empresas</a></li>
+          <li><a href="#sec-clientes"><span class="ico ico-clientes" aria-hidden="true"></span>Clientes</a></li>
+          <li><a href="#sec-informes"><span class="ico ico-informe" aria-hidden="true"></span>Informes</a></li>
+          <li><a href="#sec-config"><span class="ico ico-ajustes" aria-hidden="true"></span>Configuración</a></li>
+        </ul>
+      </nav>
       <div id="sesion" class="sesion" hidden>
         <span id="sesion-info"></span>
-        <button type="button" id="btn-salir" class="btn btn-claro btn-sm">Cerrar sesión</button>
+        <button type="button" id="btn-salir" class="btn btn-sec btn-rojo btn-sm">Cerrar sesión</button>
       </div>
     </div>
   </header>
@@ -40,15 +47,15 @@
     <section id="vista-login" class="vista vista-login" aria-labelledby="titulo-login">
       <div class="login-layout">
       <div class="login-hero">
-        <img class="hero-logo" src="img/logo-256.png" alt="" width="72" height="72">
-        <p class="hero-kicker">Gestión de cartera</p>
-        <p class="hero-titulo">Toda su cobranza, organizada en un solo lugar.</p>
-        <ul class="hero-lista">
-          <li><span class="ico ico-empresas" aria-hidden="true"></span> Carteras por empresa con su logo</li>
-          <li><span class="ico ico-telefono" aria-hidden="true"></span> Registro de cada gestión y acuerdo</li>
-          <li><span class="ico ico-chat" aria-hidden="true"></span> WhatsApp a cada cliente con un clic</li>
-          <li><span class="ico ico-informe" aria-hidden="true"></span> Informes en Excel y PDF</li>
-        </ul>
+        <img class="hero-logo" src="img/logo-c.svg" alt="" width="72" height="72">
+        <p class="hero-kicker">Cobranza prejurídica y jurídica</p>
+        <p class="hero-titulo">Cada llamada, cada promesa, cada peso recuperado.</p>
+        <ol class="hero-flujo" aria-label="Cómo se trabaja la cartera">
+          <li><span class="paso">1</span><span><strong>Cargue la cartera</strong> de cada empresa con capital, honorarios e IVA.</span></li>
+          <li><span class="paso">2</span><span><strong>Gestione en orden</strong>: la cola pone primero las promesas incumplidas.</span></li>
+          <li><span class="paso">3</span><span><strong>Registre la promesa</strong> de pago con fecha y valor, o escriba por WhatsApp.</span></li>
+          <li><span class="paso">4</span><span><strong>Reporte el recaudo</strong> con informes en Excel y PDF.</span></li>
+        </ol>
       </div>
       <form id="form-login" class="card card-login" novalidate>
         <h1 id="titulo-login" tabindex="-1">Ingreso a Gestionador</h1>
@@ -81,17 +88,9 @@
     <!-- ================= ADMINISTRADOR ================= -->
     <section id="vista-admin" class="vista" aria-labelledby="titulo-admin" hidden>
       <div class="encabezado-vista">
-        <h1 id="titulo-admin" tabindex="-1">Panel de administración</h1>
-        <p class="ayuda">Cargue carteras, administre clientes y descargue informes.</p>
+        <h1 id="titulo-admin" tabindex="-1">Administración de cartera</h1>
+        <p class="ayuda">Cargue las carteras de cada empresa, controle saldos y promesas, y descargue informes de recaudo.</p>
       </div>
-      <nav class="subnav" aria-label="Secciones de administración">
-        <ul>
-          <li><a href="#sec-empresas">Empresas</a></li>
-          <li><a href="#sec-clientes">Clientes</a></li>
-          <li><a href="#sec-informes">Informes</a></li>
-          <li><a href="#sec-config">Configuración</a></li>
-        </ul>
-      </nav>
 
       <!-- Empresas -->
       <section id="sec-empresas" class="card" aria-labelledby="h-empresas">
@@ -109,13 +108,22 @@
                 <label for="cart-nit">NIT</label>
                 <input id="cart-nit" type="text" inputmode="numeric">
               </div>
-              <div class="campo">
-                <label for="cart-logo">Logo de la empresa</label>
-                <input id="cart-logo" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif" aria-describedby="cart-logo-ayuda">
-                <p id="cart-logo-ayuda" class="ayuda">PNG, JPG, WEBP o SVG. Máximo 2 MB.</p>
-                <div class="logo-preview">
-                  <img id="cart-logo-preview" alt="Vista previa del logo" hidden>
-                  <button type="button" id="btn-quitar-logo" class="btn btn-sec btn-sm" hidden>Quitar logo</button>
+              <div class="campo campo-ancho campo-logo">
+                <span class="etiqueta-campo" id="cart-logo-titulo">Logo de la empresa</span>
+                <div class="subir-logo">
+                  <div class="logo-marco">
+                    <img id="cart-logo-preview" alt="Vista previa del logo" hidden>
+                    <span id="cart-logo-vacio" class="logo-vacio" aria-hidden="true">Sin logo</span>
+                  </div>
+                  <div class="subir-logo-info">
+                    <div class="subir-logo-acciones">
+                      <input id="cart-logo" class="input-oculto" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif" aria-labelledby="cart-logo-titulo" aria-describedby="cart-logo-nombre cart-logo-ayuda">
+                      <label for="cart-logo" id="cart-logo-boton" class="btn btn-sec btn-sm btn-subir">Elegir logo</label>
+                      <button type="button" id="btn-quitar-logo" class="btn btn-sec btn-rojo btn-sm" hidden>Quitar logo</button>
+                    </div>
+                    <p id="cart-logo-nombre" class="logo-nombre">Ningún archivo seleccionado</p>
+                    <p id="cart-logo-ayuda" class="ayuda">PNG, JPG, WEBP o SVG. Máximo 2 MB. Se ve mejor si es horizontal o cuadrado.</p>
+                  </div>
                 </div>
               </div>
               <div class="campo campo-ancho">
@@ -126,8 +134,8 @@
             </div>
           </fieldset>
           <div class="acciones">
-            <button type="submit" class="btn" id="btn-guardar-cartera">Guardar empresa</button>
-            <button type="button" class="btn btn-sec" id="btn-cancelar-cartera" hidden>Cancelar edición</button>
+            <button type="submit" class="btn btn-verde" id="btn-guardar-cartera">Guardar empresa</button>
+            <button type="button" class="btn btn-sec btn-neutro" id="btn-cancelar-cartera" hidden>Cancelar edición</button>
           </div>
         </form>
         <div id="lista-carteras" class="mt"></div>
@@ -199,8 +207,8 @@
                 </div>
               </fieldset>
               <div class="acciones">
-                <button type="submit" class="btn" id="btn-guardar-cliente">Guardar cliente</button>
-                <button type="button" class="btn btn-sec" id="btn-cancelar-cliente" hidden>Cancelar edición</button>
+                <button type="submit" class="btn btn-verde" id="btn-guardar-cliente">Guardar cliente</button>
+                <button type="button" class="btn btn-sec btn-neutro" id="btn-cancelar-cliente" hidden>Cancelar edición</button>
               </div>
             </form>
 
@@ -222,7 +230,7 @@
                 </div>
               </fieldset>
               <div class="acciones">
-                <button type="submit" class="btn">Importar clientes</button>
+                <button type="submit" class="btn btn-verde">Importar clientes</button>
                 <button type="button" class="btn btn-sec" id="btn-plantilla">Descargar plantilla Excel</button>
               </div>
             </form>
@@ -276,6 +284,22 @@
               </div>
             </div>
           </div>
+          <div class="subcard">
+            <h3>Informe detallado de gestiones</h3>
+            <p class="ayuda">Todas las gestiones de todos los clientes de la cartera, en orden cronológico: fecha, hora, tipo de contacto, nota, gestor y acuerdos. Los clientes sin gestiones también aparecen.</p>
+            <div class="acciones">
+              <button type="button" id="inf-det-csv" class="btn">Descargar Excel (.xls)</button>
+              <button type="button" id="inf-det-pdf" class="btn btn-sec">Ver e imprimir / PDF</button>
+            </div>
+          </div>
+          <div class="subcard mt">
+            <h3>Informe de acuerdos de pago</h3>
+            <p class="ayuda">Todos los clientes de la cartera con gestiones de tipo <strong>Acuerdo</strong>: fecha de pago acordada, valor, gestor y nota de cada acuerdo.</p>
+            <div class="acciones">
+              <button type="button" id="inf-acu-csv" class="btn">Descargar Excel (.xls)</button>
+              <button type="button" id="inf-acu-pdf" class="btn btn-sec">Ver e imprimir / PDF</button>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -296,7 +320,7 @@
                 <input id="clave-confirmar" type="password" autocomplete="new-password">
               </div>
             </fieldset>
-            <div class="acciones"><button type="submit" class="btn">Guardar clave</button></div>
+            <div class="acciones"><button type="submit" class="btn btn-verde">Guardar clave</button></div>
           </form>
           <form id="form-restaurar" class="subcard" novalidate>
             <fieldset>
@@ -308,7 +332,7 @@
                 <input id="res-archivo" type="file" accept=".json,application/json">
               </div>
             </fieldset>
-            <div class="acciones"><button type="submit" class="btn btn-peligro">Restaurar respaldo</button></div>
+            <div class="acciones"><button type="submit" class="btn btn-rojo">Restaurar respaldo</button></div>
           </form>
         </div>
       </section>
@@ -317,8 +341,8 @@
     <!-- ================= GESTIONADOR ================= -->
     <section id="vista-gestor" class="vista" aria-labelledby="titulo-gestor" hidden>
       <div class="encabezado-vista">
-        <h1 id="titulo-gestor" tabindex="-1">Gestión de cartera</h1>
-        <p class="ayuda">Consulte a sus clientes, registre gestiones y escríbales por WhatsApp.</p>
+        <h1 id="titulo-gestor" tabindex="-1">Gestión de cobro</h1>
+        <p class="ayuda">Trabaje la cola en orden: llame, registre el resultado y deje la promesa de pago.</p>
       </div>
       <p id="gestor-sin-cartera" class="vacio card" hidden>Aún no hay carteras cargadas. El administrador debe crear una empresa y cargar sus clientes.</p>
       <div id="gestor-panel">
@@ -333,12 +357,22 @@
               <input id="gestor-buscar" type="search" placeholder="Cédula o nombre" aria-describedby="gestor-conteo">
             </div>
             <div class="campo">
-              <label for="gestor-filtro">Filtrar por última gestión</label>
+              <label for="gestor-filtro">Filtrar</label>
               <select id="gestor-filtro"></select>
             </div>
+            <div class="campo">
+              <label for="gestor-orden">Ordenar</label>
+              <select id="gestor-orden">
+                <option value="prioridad">Prioridad de cobro</option>
+                <option value="saldo">Mayor saldo primero</option>
+                <option value="nombre">Nombre (A-Z)</option>
+              </select>
+            </div>
           </div>
-          <div id="gestor-cabecera" class="cabecera-cartera"></div>
         </div>
+        <div id="gestor-cabecera" class="cabecera-cartera"></div>
+        <h2 class="titulo-cola">Cola de cobro</h2>
+        <p class="ayuda">Primero las promesas incumplidas, luego las que vencen hoy o esta semana y después quienes no han sido gestionados.</p>
         <p id="gestor-conteo" class="conteo" aria-live="polite"></p>
         <div id="gestor-tabla" class="tabla-wrap card" tabindex="0" role="region" aria-label="Tabla de clientes para gestionar"></div>
       </div>
@@ -354,7 +388,7 @@
     <div id="dlg-cliente" class="dlg-cliente"></div>
     <form id="form-gestion" novalidate>
       <fieldset id="fs-tipo" aria-describedby="tipo-error">
-        <legend>Tipo de contacto <span class="req" aria-hidden="true">*</span></legend>
+        <legend>Resultado del contacto <span class="req" aria-hidden="true">*</span></legend>
         <div id="opciones-tipo" class="opciones-tipo"></div>
         <p id="tipo-error" class="error-campo"></p>
       </fieldset>
@@ -368,16 +402,26 @@
           <input id="gestion-valor" type="text" inputmode="decimal">
         </div>
       </div>
+      <div id="campos-pago" class="grid-campos" hidden>
+        <div class="campo">
+          <label for="gestion-valor-pagado">Valor pagado por el cliente <span class="req" aria-hidden="true">*</span></label>
+          <input id="gestion-valor-pagado" type="text" inputmode="decimal" aria-required="true">
+        </div>
+        <div class="campo">
+          <label for="gestion-fecha-pago">Fecha del pago</label>
+          <input id="gestion-fecha-pago" type="date">
+        </div>
+      </div>
       <div class="campo">
         <label for="gestion-nota">Nota de gestión <span class="req" aria-hidden="true">*</span></label>
         <textarea id="gestion-nota" rows="4" required aria-required="true"></textarea>
       </div>
       <div class="acciones">
-        <button type="submit" class="btn">Guardar gestión</button>
+        <button type="submit" class="btn btn-verde">Guardar gestión</button>
         <button type="button" id="dlg-wa" class="btn btn-wa">Enviar WhatsApp</button>
       </div>
     </form>
-    <h3 id="h-historial">Historial de gestiones</h3>
+    <h3 id="h-historial">Historial de cobro</h3>
     <ol id="dlg-historial" class="historial" aria-labelledby="h-historial"></ol>
   </dialog>
 

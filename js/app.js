@@ -17,6 +17,8 @@ async function mostrarVista(enfocar = false) {
   $('#vista-gestor').hidden = !(s && s.vista === 'gestor');
   $('#sesion').hidden = !s;
   $('#nav-vistas').hidden = !(s && s.rol === 'admin');
+  $('#subnav-admin').hidden = !(s && s.vista === 'admin');
+  document.body.classList.toggle('con-sesion', !!s);
 
   if (!s) {
     document.title = 'Ingreso · Gestionador';

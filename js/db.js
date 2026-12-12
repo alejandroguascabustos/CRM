@@ -160,6 +160,7 @@ const Datos = {
         ...c,
         total: totalCliente(c),
         ultima: gs[0] || null,
+        acuerdo: gs.find(g => g.tipo === 'Acuerdo') || null,
         totalGestiones: gs.length,
         gestionesMes: gs.filter(g => enMes(g.fecha, mes)).length
       };

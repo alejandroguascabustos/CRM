@@ -14,7 +14,7 @@ const Admin = (() => {
     $('#form-cartera').addEventListener('submit', guardarCartera);
     $('#cart-logo').addEventListener('change', cambiarLogo);
     $('#btn-quitar-logo').addEventListener('click', () => {
-      logoNuevo = null; $('#cart-logo').value = ''; mostrarPreview(null);
+      logoNuevo = null; $('#cart-logo').value = ''; mostrarPreview(null, 'El logo se quitará al guardar');
       avisar('El logo se quitará al guardar la empresa.');
       $('#cart-logo').focus();
     });
@@ -42,6 +42,10 @@ const Admin = (() => {
     $('#inf-mes').value = mesActual();
     $('#inf-gen-csv').addEventListener('click', informeGeneralCSV);
     $('#inf-gen-pdf').addEventListener('click', informeGeneralPDF);
+    $('#inf-det-csv').addEventListener('click', () => informeDetallado('csv'));
+    $('#inf-det-pdf').addEventListener('click', () => informeDetallado('pdf'));
+    $('#inf-acu-csv').addEventListener('click', () => informeAcuerdos('csv'));
+    $('#inf-acu-pdf').addEventListener('click', () => informeAcuerdos('pdf'));
     $('#inf-empresa').addEventListener('change', renderClientesInforme);
     $('#inf-ind-csv').addEventListener('click', () => informeIndividual(Number($('#inf-cliente').value), 'csv'));
     $('#inf-ind-pdf').addEventListener('click', () => informeIndividual(Number($('#inf-cliente').value), 'pdf'));
@@ -88,7 +92,7 @@ const Admin = (() => {
     });
     cont.innerHTML = `
       <div class="tabla-wrap" tabindex="0" role="region" aria-label="Empresas registradas">
-      <table>
+      <table class="tabla-resp">
         <caption>Empresas registradas (${carteras.length})</caption>
         <thead><tr>
           <th scope="col">Logo</th><th scope="col">Empresa</th><th scope="col">NIT</th>
@@ -99,15 +103,15 @@ const Admin = (() => {
           const s = stats.get(c.id) || { n: 0, saldo: 0 };
           const n = esc(c.nombre);
           return `<tr${c.id === carteraId ? ' class="activa" aria-current="true"' : ''}>
-            <td>${c.logo ? `<img class="logo-mini" src="${esc(c.logo)}" alt="">` : '<span class="sin-logo">Sin logo</span>'}</td>
+            <td data-label="Logo">${c.logo ? `<img class="logo-mini" src="${esc(c.logo)}" alt="">` : '<span class="sin-logo">Sin logo</span>'}</td>
             <th scope="row">${n}</th>
-            <td>${esc(c.nit || '—')}</td>
-            <td class="num">${s.n}</td>
-            <td class="num">${moneda(s.saldo)}</td>
-            <td><div class="acciones-fila">
+            <td data-label="NIT">${esc(c.nit || '—')}</td>
+            <td class="num" data-label="Clientes">${s.n}</td>
+            <td class="num" data-label="Saldo total">${moneda(s.saldo)}</td>
+            <td class="col-acciones"><div class="acciones-fila">
               <button type="button" class="btn btn-sm" data-accion="ver" data-id="${c.id}">Ver clientes<span class="visually-hidden"> de ${n}</span></button>
               <button type="button" class="btn btn-sm btn-sec" data-accion="editar" data-id="${c.id}">Editar<span class="visually-hidden"> ${n}</span></button>
-              <button type="button" class="btn btn-sm btn-sec btn-peligro" data-accion="eliminar" data-id="${c.id}">Eliminar<span class="visually-hidden"> ${n}</span></button>
+              <button type="button" class="btn btn-sm btn-sec btn-rojo" data-accion="eliminar" data-id="${c.id}">Eliminar<span class="visually-hidden"> ${n}</span></button>
             </div></td>
           </tr>`;
         }).join('')}
@@ -152,7 +156,7 @@ const Admin = (() => {
     $('#cart-nombre').value = c.nombre;
     $('#cart-nit').value = c.nit || '';
     $('#cart-plantilla').value = c.plantilla || PLANTILLA_WA;
-    mostrarPreview(c.logo || null);
+    mostrarPreview(c.logo || null, c.logo ? 'Logo actual de la empresa' : '');
     $('#legend-cartera').textContent = `Editar empresa: ${c.nombre}`;
     $('#btn-cancelar-cartera').hidden = false;
     $('#form-cartera').scrollIntoView();
@@ -171,11 +175,14 @@ const Admin = (() => {
     if (enfocar) $('#cart-nombre').focus();
   }
 
-  function mostrarPreview(src) {
+  function mostrarPreview(src, texto = '') {
     const img = $('#cart-logo-preview');
     img.hidden = !src;
+    $('#cart-logo-vacio').hidden = !!src;
     if (src) img.src = src; else img.removeAttribute('src');
     $('#btn-quitar-logo').hidden = !src;
+    $('#cart-logo-boton').textContent = src ? 'Cambiar logo' : 'Elegir logo';
+    $('#cart-logo-nombre').textContent = texto || 'Ningún archivo seleccionado';
   }
 
   async function cambiarLogo(e) {
@@ -184,7 +191,7 @@ const Admin = (() => {
     if (!file) return;
     try {
       logoNuevo = await leerImagen(file);
-      mostrarPreview(logoNuevo);
+      mostrarPreview(logoNuevo, file.name);
     } catch (err) {
       e.target.value = '';
       mostrarErrores([[e.target, err.message]]);
@@ -239,31 +246,29 @@ const Admin = (() => {
     }
     if (!lista.length) { cont.innerHTML = '<p class="vacio">Ningún cliente coincide con la búsqueda.</p>'; return; }
     cont.innerHTML = `
-      <table>
+      <table class="tabla-resp">
         <caption class="visually-hidden">Clientes de ${esc(carteraActual().nombre)}</caption>
         <thead><tr>
-          <th scope="col">Cédula</th><th scope="col">Nombre</th><th scope="col">Teléfono</th><th scope="col">Estado</th>
-          <th scope="col" class="num">Capital</th><th scope="col" class="num">Honorarios</th>
-          <th scope="col" class="num">IVA</th><th scope="col" class="num">Total</th>
-          <th scope="col">Última gestión</th><th scope="col" class="num">Gestiones del mes</th><th scope="col">Acciones</th>
+          <th scope="col">Cliente</th><th scope="col">Estado</th>
+          <th scope="col" class="num">Total</th>
+          <th scope="col">Estado de cobro</th><th scope="col">Acciones</th>
         </tr></thead>
         <tbody>${lista.map(c => {
           const n = esc(c.nombre);
           return `<tr>
-            <td>${esc(c.cedula)}</td>
-            <th scope="row">${n}</th>
-            <td>${c.telefono ? esc(c.telefono) : '<span class="sin-dato">Sin teléfono</span>'}</td>
-            <td>${etiquetaEstado(c.estado)}</td>
-            <td class="num">${moneda(c.capital)}</td>
-            <td class="num">${moneda(c.honorarios)}</td>
-            <td class="num">${moneda(c.iva)}</td>
-            <td class="num"><strong>${moneda(c.total)}</strong></td>
-            <td>${etiquetaTipo(c.ultima?.tipo)}${c.ultima ? `<span class="fecha-gestion">${esc(fechaHora(c.ultima.fecha))}</span>` : ''}</td>
-            <td class="num">${c.gestionesMes}</td>
-            <td><div class="acciones-fila">
+            <th scope="row" class="celda-titulo">
+              <span class="deudor">${n}</span>
+              <span class="deudor-datos">C.C. ${esc(c.cedula)} · ${c.telefono ? esc(c.telefono) : 'Sin teléfono'}</span>
+            </th>
+            <td data-label="Estado">${etiquetaEstado(c.estado)}</td>
+            <td class="num" data-label="Total"><span class="monto">${moneda(c.total)}</span>
+              <span class="desglose">Capital ${moneda(c.capital)}<br>Honorarios ${moneda(c.honorarios)}<br>IVA ${moneda(c.iva)}</span></td>
+            <td class="celda-ancha" data-label="Estado de cobro">${etiquetaCobro(c)}<span class="fecha-gestion">${c.ultima ? `${esc(c.ultima.tipo)} · ${esc(fechaHora(c.ultima.fecha))}` : 'Sin gestiones'}</span>
+              <span class="fecha-gestion">${c.gestionesMes} ${c.gestionesMes === 1 ? 'gestión' : 'gestiones'} este mes</span></td>
+            <td class="col-acciones"><div class="acciones-fila">
               <button type="button" class="btn btn-sm btn-sec" data-accion="informe" data-id="${c.id}">Informe<span class="visually-hidden"> de ${n}</span></button>
               <button type="button" class="btn btn-sm btn-sec" data-accion="editar" data-id="${c.id}">Editar<span class="visually-hidden"> ${n}</span></button>
-              <button type="button" class="btn btn-sm btn-sec btn-peligro" data-accion="eliminar" data-id="${c.id}">Eliminar<span class="visually-hidden"> ${n}</span></button>
+              <button type="button" class="btn btn-sm btn-sec btn-rojo" data-accion="eliminar" data-id="${c.id}">Eliminar<span class="visually-hidden"> ${n}</span></button>
             </div></td>
           </tr>`;
         }).join('')}</tbody>
@@ -580,6 +585,160 @@ const Admin = (() => {
     abrirInforme('Informe general de cartera', cartera, cuerpo, `Gestiones contadas en ${nombreMes(mes)}`);
   }
 
+  /** Todas las gestiones de todos los clientes de la cartera activa (una fila por gestión). */
+  async function informeDetallado(formato) {
+    const cartera = carteraActual();
+    if (!cartera) { alerta('Seleccione una cartera.'); return; }
+    const [clientes, gestiones] = await Promise.all([
+      Datos.clientes(carteraId),
+      DB.porIndice('gestiones', 'carteraId', carteraId)
+    ]);
+    if (!clientes.length) { alerta('La cartera no tiene clientes para el informe.'); return; }
+    const porCliente = new Map();
+    gestiones.forEach(g => {
+      if (!porCliente.has(g.clienteId)) porCliente.set(g.clienteId, []);
+      porCliente.get(g.clienteId).push(g);
+    });
+    // Clientes en orden alfabético; sus gestiones de la más antigua a la más reciente.
+    const bloques = clientes.map(c => ({ c, gs: (porCliente.get(c.id) || []).sort((a, b) => a.fecha.localeCompare(b.fecha)) }));
+    const totalGestiones = bloques.reduce((s, b) => s + b.gs.length, 0);
+    const sinGestion = bloques.filter(b => !b.gs.length).length;
+    const fecha = iso => new Date(iso).toLocaleDateString('es-CO', { dateStyle: 'medium' });
+    const hora = iso => new Date(iso).toLocaleTimeString('es-CO', { timeStyle: 'short' });
+    const origen = g => g.automatica ? 'Automática (WhatsApp)' : 'Manual';
+    const nombreArchivo = `informe_detallado_${slug(cartera.nombre)}_${hoyArchivo()}`;
+
+    if (formato === 'csv') {
+      const rows = [
+        ['Informe detallado de gestiones'], ['Empresa', cartera.nombre, cartera.nit ? 'NIT ' + cartera.nit : ''],
+        ['Clientes', clientes.length, 'Gestiones', totalGestiones, 'Clientes sin gestión', sinGestion],
+        [],
+        ['Cédula', 'Nombre', 'Teléfono', 'Estado judicial', 'Saldo total', 'N.º', 'Fecha', 'Hora', 'Tipo de contacto',
+          'Nota', 'Gestor', 'Fecha de pago acordada', 'Valor acordado', 'Fecha del pago', 'Valor pagado', 'Origen']
+      ];
+      bloques.forEach(({ c, gs }) => {
+        const base = [c.cedula, c.nombre, c.telefono || '', nombreEstado(c.estado), totalCliente(c)];
+        if (!gs.length) { rows.push([...base, '', '', '', 'Sin gestiones']); return; }
+        gs.forEach((g, i) => rows.push([...base, i + 1, fecha(g.fecha), hora(g.fecha), g.tipo, g.nota || '',
+          g.gestor || '', fechaCorta(g.fechaCompromiso), g.valorAcuerdo ?? '', fechaCorta(g.fechaPago), g.valorPagado ?? '', origen(g)]));
+      });
+      if (window.XLSX) {
+        const hoja = XLSX.utils.aoa_to_sheet(rows);
+        hoja['!cols'] = [{ wch: 14 }, { wch: 30 }, { wch: 14 }, { wch: 16 }, { wch: 16 }, { wch: 6 }, { wch: 14 },
+          { wch: 10 }, { wch: 20 }, { wch: 60 }, { wch: 20 }, { wch: 22 }, { wch: 16 }, { wch: 16 }, { wch: 16 }, { wch: 22 }];
+        const libro = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(libro, hoja, 'Gestiones');
+        XLSX.writeFile(libro, nombreArchivo + '.xls', { bookType: 'biff8' });
+      } else {
+        descargar(nombreArchivo + '.csv', aCSV(rows));
+      }
+      avisar('Informe detallado descargado.');
+      return;
+    }
+
+    const cuerpo = `
+      <style>@page{size:landscape}</style>
+      <h2>Resumen</h2>
+      <dl>
+        <div><dt>Clientes</dt><dd>${clientes.length}</dd></div>
+        <div><dt>Gestiones</dt><dd>${totalGestiones}</dd></div>
+        <div><dt>Clientes sin gestión</dt><dd>${sinGestion}</dd></div>
+      </dl>
+      ${bloques.map(({ c, gs }) => `
+        <h2>${esc(c.nombre)} · C.C. ${esc(c.cedula)}</h2>
+        <p>${etiquetaEstado(c.estado)} · Tel. ${esc(c.telefono || '—')} · Saldo total <strong>${moneda(totalCliente(c))}</strong> · ${gs.length} gestiones</p>
+        ${gs.length ? `<table class="tabla-gestiones">
+          <thead><tr>
+            <th scope="col" class="num">N.º</th><th scope="col">Fecha</th><th scope="col">Hora</th><th scope="col">Tipo de contacto</th>
+            <th scope="col">Nota</th><th scope="col">Gestor</th><th scope="col">Fecha de pago acordada</th>
+            <th scope="col" class="num">Valor acordado</th><th scope="col">Fecha del pago</th><th scope="col" class="num">Valor pagado</th><th scope="col">Origen</th>
+          </tr></thead>
+          <tbody>${gs.map((g, i) => `<tr>
+            <td class="num">${i + 1}</td><td class="nowrap">${esc(fecha(g.fecha))}</td><td class="nowrap">${esc(hora(g.fecha))}</td>
+            <td>${etiquetaTipo(g.tipo)}</td><td class="nota">${esc(g.nota)}</td><td>${esc(g.gestor || '—')}</td>
+            <td>${esc(fechaCorta(g.fechaCompromiso) || '—')}</td>
+            <td class="num">${g.valorAcuerdo ? moneda(g.valorAcuerdo) : '—'}</td>
+            <td>${esc(fechaCorta(g.fechaPago) || '—')}</td><td class="num">${g.valorPagado ? moneda(g.valorPagado) : '—'}</td><td>${esc(origen(g))}</td>
+          </tr>`).join('')}</tbody></table>` : '<p>Este cliente aún no tiene gestiones.</p>'}`).join('')}`;
+    abrirInforme('Informe detallado de gestiones', cartera, cuerpo);
+  }
+
+  /** Clientes de la cartera activa con al menos una gestión de tipo "Acuerdo" (una fila por acuerdo). */
+  async function informeAcuerdos(formato) {
+    const cartera = carteraActual();
+    if (!cartera) { alerta('Seleccione una cartera.'); return; }
+    const [clientes, gestiones] = await Promise.all([
+      Datos.clientes(carteraId),
+      DB.porIndice('gestiones', 'carteraId', carteraId)
+    ]);
+    const porId = new Map(clientes.map(c => [c.id, c]));
+    const filas = gestiones
+      .filter(g => g.tipo === 'Acuerdo' && porId.has(g.clienteId))
+      .map(g => ({ c: porId.get(g.clienteId), g }))
+      .sort((a, b) => a.c.nombre.localeCompare(b.c.nombre, 'es') || b.g.fecha.localeCompare(a.g.fecha));
+    if (!filas.length) { alerta('Ningún cliente de la cartera tiene gestiones de acuerdo de pago.'); return; }
+
+    const nClientes = new Set(filas.map(f => f.c.id)).size;
+    const sumaAcordada = filas.reduce((s, f) => s + (Number(f.g.valorAcuerdo) || 0), 0);
+    const nombreArchivo = `informe_acuerdos_${slug(cartera.nombre)}_${hoyArchivo()}`;
+    const ENC = ['Cédula', 'Nombre', 'Teléfono', 'Estado judicial', 'Saldo total', 'Fecha de la gestión',
+      'Fecha de pago acordada', 'Valor acordado', 'Gestor', 'Nota'];
+
+    if (formato === 'csv') {
+      const rows = [
+        ['Informe de acuerdos de pago'], ['Empresa', cartera.nombre, cartera.nit ? 'NIT ' + cartera.nit : ''],
+        ['Clientes con acuerdo', nClientes, 'Acuerdos', filas.length, 'Valor acordado total', sumaAcordada],
+        [],
+        ENC
+      ];
+      filas.forEach(({ c, g }) => rows.push([
+        c.cedula, c.nombre, c.telefono || '', nombreEstado(c.estado), totalCliente(c), fechaHora(g.fecha),
+        fechaCorta(g.fechaCompromiso), g.valorAcuerdo ?? '', g.gestor || '', g.nota || ''
+      ]));
+      if (window.XLSX) {
+        const hoja = XLSX.utils.aoa_to_sheet(rows);
+        hoja['!cols'] = [{ wch: 14 }, { wch: 30 }, { wch: 14 }, { wch: 16 }, { wch: 16 }, { wch: 22 },
+          { wch: 22 }, { wch: 16 }, { wch: 20 }, { wch: 60 }];
+        const libro = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(libro, hoja, 'Acuerdos');
+        XLSX.writeFile(libro, nombreArchivo + '.xls', { bookType: 'biff8' });
+      } else {
+        descargar(nombreArchivo + '.csv', aCSV(rows));
+      }
+      avisar('Informe de acuerdos de pago descargado.');
+      return;
+    }
+
+    const cuerpo = `
+      <style>@page{size:landscape}</style>
+      <h2>Resumen</h2>
+      <dl>
+        <div><dt>Clientes con acuerdo</dt><dd>${nClientes}</dd></div>
+        <div><dt>Acuerdos registrados</dt><dd>${filas.length}</dd></div>
+        <div><dt>Valor acordado total</dt><dd>${moneda(sumaAcordada)}</dd></div>
+      </dl>
+      <table>
+        <caption>Acuerdos de pago por cliente</caption>
+        <thead><tr>
+          <th scope="col">Cédula</th><th scope="col">Nombre</th><th scope="col">Teléfono</th><th scope="col">Estado</th>
+          <th scope="col" class="num">Saldo total</th><th scope="col">Fecha de la gestión</th><th scope="col">Fecha de pago acordada</th>
+          <th scope="col" class="num">Valor acordado</th><th scope="col">Gestor</th><th scope="col">Nota</th>
+        </tr></thead>
+        <tbody>${filas.map(({ c, g }) => `<tr>
+          <td>${esc(c.cedula)}</td><th scope="row">${esc(c.nombre)}</th><td>${esc(c.telefono || '—')}</td>
+          <td>${etiquetaEstado(c.estado)}</td><td class="num">${moneda(totalCliente(c))}</td>
+          <td class="nowrap">${esc(fechaHora(g.fecha))}</td><td>${esc(fechaCorta(g.fechaCompromiso) || '—')}</td>
+          <td class="num">${g.valorAcuerdo ? moneda(g.valorAcuerdo) : '—'}</td><td>${esc(g.gestor || '—')}</td>
+          <td class="nota">${esc(g.nota)}</td></tr>`).join('')}
+        </tbody>
+        <tfoot><tr>
+          <th scope="row" colspan="7">Total acordado</th>
+          <td class="num">${moneda(sumaAcordada)}</td><td colspan="2"></td>
+        </tr></tfoot>
+      </table>`;
+    abrirInforme('Informe de acuerdos de pago', cartera, cuerpo);
+  }
+
   async function informeIndividual(id, formato) {
     if (!id) { alerta('Seleccione un cliente.'); return; }
     const c = await DB.obtener('clientes', id);
@@ -593,7 +752,7 @@ const Admin = (() => {
     const origen = g => g.automatica ? 'Automática (WhatsApp)' : 'Manual';
 
     const ENC_CLIENTE = ['Cédula', 'Nombre', 'Teléfono', 'Correo', 'Estado judicial', 'Capital', 'Honorarios', 'IVA', 'Total'];
-    const ENC_GESTION = ['N.º', 'Fecha', 'Hora', 'Tipo de contacto', 'Nota', 'Gestor', 'Fecha de pago acordada', 'Valor acordado', 'Origen'];
+    const ENC_GESTION = ['N.º', 'Fecha', 'Hora', 'Tipo de contacto', 'Nota', 'Gestor', 'Fecha de pago acordada', 'Valor acordado', 'Fecha del pago', 'Valor pagado', 'Origen'];
 
     if (formato === 'csv') {
       const rows = [
@@ -607,13 +766,13 @@ const Admin = (() => {
       ];
       gs.forEach((g, i) => rows.push([
         i + 1, fecha(g.fecha), hora(g.fecha), g.tipo, g.nota, g.gestor || '',
-        fechaCorta(g.fechaCompromiso), g.valorAcuerdo ?? '', origen(g)
+        fechaCorta(g.fechaCompromiso), g.valorAcuerdo ?? '', fechaCorta(g.fechaPago), g.valorPagado ?? '', origen(g)
       ]));
       if (!gs.length) rows.push(['Este cliente aún no tiene gestiones.']);
       if (window.XLSX) {
         const hoja = XLSX.utils.aoa_to_sheet(rows);
         hoja['!cols'] = [{ wch: 14 }, { wch: 30 }, { wch: 14 }, { wch: 26 }, { wch: 60 }, { wch: 20 },
-          { wch: 22 }, { wch: 16 }, { wch: 22 }];
+          { wch: 22 }, { wch: 16 }, { wch: 16 }, { wch: 16 }, { wch: 22 }];
         const libro = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(libro, hoja, 'Informe');
         XLSX.writeFile(libro, nombreArchivo + '.xls', { bookType: 'biff8' });
@@ -638,12 +797,13 @@ const Admin = (() => {
       </table>
       <h2>Detalle de gestiones (${gs.length})</h2>
       ${gs.length ? `<table class="tabla-gestiones">
-        <thead><tr>${ENC_GESTION.map((t, i) => th(t, i === 0 || i === 7)).join('')}</tr></thead>
+        <thead><tr>${ENC_GESTION.map((t, i) => th(t, i === 0 || i === 7 || i === 9)).join('')}</tr></thead>
         <tbody>${gs.map((g, i) => `<tr>
           <td class="num">${i + 1}</td><td class="nowrap">${esc(fecha(g.fecha))}</td><td class="nowrap">${esc(hora(g.fecha))}</td><td>${etiquetaTipo(g.tipo)}</td>
           <td class="nota">${esc(g.nota)}</td><td>${esc(g.gestor || '—')}</td>
           <td>${esc(fechaCorta(g.fechaCompromiso) || '—')}</td>
-          <td class="num">${g.valorAcuerdo ? moneda(g.valorAcuerdo) : '—'}</td><td>${esc(origen(g))}</td>
+          <td class="num">${g.valorAcuerdo ? moneda(g.valorAcuerdo) : '—'}</td>
+            <td>${esc(fechaCorta(g.fechaPago) || '—')}</td><td class="num">${g.valorPagado ? moneda(g.valorPagado) : '—'}</td><td>${esc(origen(g))}</td>
         </tr>`).join('')}</tbody></table>` : '<p>Este cliente aún no tiene gestiones.</p>'}`;
     abrirInforme(`Informe del cliente ${c.nombre}`, cartera, cuerpo);
   }

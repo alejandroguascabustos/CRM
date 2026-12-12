@@ -6,7 +6,7 @@ const $ = (sel, ctx = document) => ctx.querySelector(sel);
 const $$ = (sel, ctx = document) => Array.from(ctx.querySelectorAll(sel));
 
 const TIPOS_CONTACTO = [
-  'Contacto sin acuerdo', 'Acuerdo', 'No contacto', 'Mensaje de voz', 'WhatsApp', 'Correo', 'Investigación'
+  'Contacto sin acuerdo', 'Acuerdo', 'Ya pagó', 'No contacto', 'Mensaje de voz', 'WhatsApp', 'Correo', 'Investigación'
 ];
 const PLANTILLA_WA = 'Hola {nombre}, le saludamos de parte de {empresa}. Le recordamos que tiene una obligación pendiente por {total}. Responda este mensaje para acordar su pago. Gracias.';
 const IVA = 0.19;
@@ -209,7 +209,7 @@ function marcarError(input, msg) {
   if (!p) {
     p = document.createElement('p');
     p.id = id; p.className = 'error-campo';
-    (input.closest('.input-con-boton') || input).insertAdjacentElement('afterend', p);
+    (input.closest('.input-con-boton, .subir-logo-acciones') || input).insertAdjacentElement('afterend', p);
     const d = input.getAttribute('aria-describedby');
     input.setAttribute('aria-describedby', d ? `${id} ${d}` : id);
   }
@@ -222,22 +222,91 @@ function mostrarErrores(errores) {
   return errores.length > 0;
 }
 
-/* ===== Cabecera de cartera (logo + indicadores) ===== */
+/* ===== Estado de cobro de cada cliente =====
+   Lo que el gestionador debe hacer primero. Prioridad: 1 es lo más urgente. */
+const DIA_MS = 86400000;
+const hoyYMD = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const ymdDe = iso => { const d = new Date(iso); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const diasEntre = (a, b) => Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / DIA_MS);
+const nDias = n => `${n} ${n === 1 ? 'día' : 'días'}`;
+const DIAS_SIN_GESTION_ALERTA = 15;
+
+/** Grupos del estado de cobro (orden fijo, también en la barra de composición). */
+const GRUPOS_COBRO = {
+  vencida: { nombre: 'Promesa incumplida', clase: 'cob-vencida' },
+  promesa: { nombre: 'Promesa de pago vigente', clase: 'cob-promesa' },
+  pendiente: { nombre: 'Sin gestión o atrasados', clase: 'cob-pendiente' },
+  aldia: { nombre: 'Gestionados al día', clase: 'cob-aldia' }
+};
+
+function estadoCobro(c) {
+  const hoy = hoyYMD();
+  if (c.ultima?.tipo === 'Ya pagó') {
+    const v = c.ultima.valorPagado;
+    return { grupo: 'aldia', p: 8, texto: `Pagó${v ? ' ' + moneda(v) : ''}${c.ultima.fechaPago ? ' el ' + fechaCorta(c.ultima.fechaPago) : ''}` };
+  }
+  const a = c.acuerdo;
+  if (a?.fechaCompromiso) {
+    const d = diasEntre(hoy, a.fechaCompromiso);
+    // Una promesa vencida deja de alertar cuando ya hubo una gestión posterior a la fecha acordada.
+    const seguida = c.ultima && ymdDe(c.ultima.fecha) > a.fechaCompromiso;
+    if (d < 0 && !seguida) return { grupo: 'vencida', p: 1, texto: `Promesa incumplida hace ${nDias(-d)}` };
+    if (d === 0) return { grupo: 'promesa', p: 2, texto: 'Promesa de pago: hoy' };
+    if (d > 0 && d <= 7) return { grupo: 'promesa', p: 3, texto: `Promesa de pago en ${nDias(d)}` };
+    if (d > 7) return { grupo: 'promesa', p: 6, texto: `Promesa de pago: ${fechaCorta(a.fechaCompromiso)}` };
+  }
+  if (!c.ultima) return { grupo: 'pendiente', p: 4, texto: 'Nunca gestionado' };
+  const ds = diasEntre(ymdDe(c.ultima.fecha), hoy);
+  if (ds >= DIAS_SIN_GESTION_ALERTA) return { grupo: 'pendiente', p: 5, texto: `${nDias(ds)} sin gestión` };
+  return { grupo: 'aldia', p: 7, texto: ds === 0 ? 'Gestionado hoy' : `Gestionado hace ${nDias(ds)}` };
+}
+const etiquetaCobro = c => {
+  const e = estadoCobro(c);
+  return `<span class="cobro ${GRUPOS_COBRO[e.grupo].clase}">${esc(e.texto)}</span>`;
+};
+
+/* ===== Tablero de recaudo de la cartera ===== */
 function cabeceraCartera(cartera, filas) {
+  const n = filas.length;
   const saldo = filas.reduce((s, f) => s + f.total, 0);
   const gestionados = filas.filter(f => f.gestionesMes > 0).length;
+  const cobertura = n ? Math.round(gestionados * 100 / n) : 0;
+  const estados = filas.map(f => ({ f, e: estadoCobro(f) }));
+  const conteo = Object.fromEntries(Object.keys(GRUPOS_COBRO).map(k => [k, 0]));
+  estados.forEach(({ e }) => conteo[e.grupo]++);
+  const comprometido = estados
+    .filter(({ e }) => e.grupo === 'promesa')
+    .reduce((s, { f }) => s + (Number(f.acuerdo?.valorAcuerdo) || 0), 0);
+  const porcentaje = k => n ? Math.round(conteo[k] * 1000 / n) / 10 : 0;
+  const resumenBarra = Object.entries(GRUPOS_COBRO).map(([k, g]) => `${g.nombre}: ${conteo[k]}`).join(', ');
   return `
-    ${cartera.logo ? `<img class="logo-cartera" src="${esc(cartera.logo)}" alt="Logo de ${esc(cartera.nombre)}">` : ''}
-    <div>
-      <p class="cartera-nombre">${esc(cartera.nombre)}</p>
-      ${cartera.nit ? `<p class="ayuda">NIT ${esc(cartera.nit)}</p>` : ''}
+    <div class="tablero-id">
+      ${cartera.logo ? `<img class="logo-cartera" src="${esc(cartera.logo)}" alt="Logo de ${esc(cartera.nombre)}">` : ''}
+      <div>
+        <p class="tablero-kicker">Cartera en cobro</p>
+        <p class="cartera-nombre">${esc(cartera.nombre)}</p>
+        ${cartera.nit ? `<p class="ayuda">NIT ${esc(cartera.nit)}</p>` : ''}
+      </div>
     </div>
     <dl class="stats">
-      <div class="stat"><dt>Clientes</dt><dd>${filas.length}</dd></div>
-      <div class="stat stat-verde"><dt>Saldo total</dt><dd>${moneda(saldo)}</dd></div>
-      <div class="stat stat-morado"><dt>Gestionados este mes</dt><dd>${gestionados} de ${filas.length}</dd>
-        <span class="barra" aria-hidden="true"><span style="width:${filas.length ? Math.round(gestionados * 100 / filas.length) : 0}%"></span></span></div>
-    </dl>`;
+      <div class="stat stat-saldo"><dt>Saldo por recaudar</dt><dd>${moneda(saldo)}</dd><p class="stat-pie">${n} ${n === 1 ? 'deudor' : 'deudores'}</p></div>
+      <div class="stat"><dt>Valor en promesas vigentes</dt><dd>${moneda(comprometido)}</dd><p class="stat-pie">${conteo.promesa} ${conteo.promesa === 1 ? 'acuerdo' : 'acuerdos'}</p></div>
+      <div class="stat"><dt>Promesas incumplidas</dt><dd class="${conteo.vencida ? 'dd-alerta' : ''}">${conteo.vencida}</dd><p class="stat-pie">por volver a llamar</p></div>
+      <div class="stat"><dt>Cobertura del mes</dt><dd>${cobertura} %</dd>
+        <p class="stat-pie">${gestionados} de ${n} gestionados</p>
+        <span class="barra" aria-hidden="true"><span style="width:${cobertura}%"></span></span></div>
+    </dl>
+    ${n ? `<div class="composicion">
+      <p class="composicion-titulo">Estado de la cartera</p>
+      <div class="segmentos" role="img" aria-label="Estado de la cartera. ${esc(resumenBarra)}.">
+        ${Object.entries(GRUPOS_COBRO).filter(([k]) => conteo[k]).map(([k, g]) =>
+          `<span class="seg ${g.clase}" style="flex-grow:${conteo[k]}" title="${esc(g.nombre)}: ${conteo[k]} (${porcentaje(k)} %)"></span>`).join('')}
+      </div>
+      <ul class="leyenda">
+        ${Object.entries(GRUPOS_COBRO).map(([k, g]) =>
+          `<li><span class="punto ${g.clase}" aria-hidden="true"></span>${esc(g.nombre)} <strong>${conteo[k]}</strong></li>`).join('')}
+      </ul>
+    </div>` : ''}`;
 }
 
 /* ===== Informes imprimibles (PDF desde el navegador) ===== */
@@ -264,6 +333,7 @@ const CSS_INFORME = `
   .nota{white-space:pre-wrap}
   .etiqueta{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;white-space:nowrap;border:1px solid transparent}
   .t-acuerdo{background:#e3f4e8;color:#145226;border-color:#b9e2c5}
+  .t-ya-pago{background:#d7f0f7;color:#0b4a5c;border-color:#a9d8e6}
   .t-contacto-sin-acuerdo{background:#fff2dc;color:#7a4100;border-color:#f5d39c}
   .t-no-contacto{background:#fde8e8;color:#8a1c22;border-color:#f4c0c2}
   .t-mensaje-de-voz{background:#efe9fb;color:#4b2a8a;border-color:#d5c7f3}

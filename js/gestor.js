@@ -16,10 +16,18 @@ const Gestor = (() => {
       </div>`).join('');
     $('#gestor-filtro').innerHTML = [
       '<option value="">Todos los clientes</option>',
+      '<optgroup label="Estado de cobro">',
+      ...Object.entries(GRUPOS_COBRO).map(([k, g]) => `<option value="__g:${k}">${esc(g.nombre)}</option>`),
+      '</optgroup>',
+      '<optgroup label="Otros">',
       '<option value="__sin">Sin ninguna gestión</option>',
       '<option value="__sinmes">Sin gestión este mes</option>',
-      ...TIPOS_CONTACTO.map(t => `<option value="${esc(t)}">${esc(t)}</option>`)
+      '</optgroup>',
+      '<optgroup label="Última gestión">',
+      ...TIPOS_CONTACTO.map(t => `<option value="${esc(t)}">${esc(t)}</option>`),
+      '</optgroup>'
     ].join('');
+    $('#gestor-orden').addEventListener('change', renderTabla);
 
     $('#gestor-cartera').addEventListener('change', async e => {
       carteraId = Number(e.target.value) || null;
@@ -33,7 +41,6 @@ const Gestor = (() => {
       if (!b) return;
       const id = Number(b.dataset.id);
       if (b.dataset.accion === 'gestionar') abrirGestion(id);
-      else if (b.dataset.accion === 'whatsapp') enviarWhatsApp(id, true);
     });
 
     const dlg = $('#dlg-gestion');
@@ -42,10 +49,13 @@ const Gestor = (() => {
       if (clienteActual) enfocarBoton('gestionar', clienteActual.id);
     });
     $('#form-gestion').addEventListener('change', e => {
-      if (e.target.name === 'tipo') $('#campos-acuerdo').hidden = e.target.value !== 'Acuerdo';
+      if (e.target.name !== 'tipo') return;
+      $('#campos-acuerdo').hidden = e.target.value !== 'Acuerdo';
+      $('#campos-pago').hidden = e.target.value !== 'Ya pagó';
+      if (e.target.value === 'Ya pagó' && !$('#gestion-fecha-pago').value) $('#gestion-fecha-pago').value = hoyYMD();
     });
     $('#form-gestion').addEventListener('submit', guardarGestion);
-    $('#dlg-wa').addEventListener('click', () => clienteActual && enviarWhatsApp(clienteActual.id, false));
+    $('#dlg-wa').addEventListener('click', () => clienteActual && enviarWhatsApp(clienteActual.id));
   }
 
   async function refrescar() {
@@ -68,43 +78,43 @@ const Gestor = (() => {
     renderTabla();
   }
 
+  const ORDENES = {
+    prioridad: (a, b) => a.e.p - b.e.p || b.c.total - a.c.total,
+    saldo: (a, b) => b.c.total - a.c.total,
+    nombre: (a, b) => a.c.nombre.localeCompare(b.c.nombre, 'es')
+  };
+
   function renderTabla() {
     const q = normalizar($('#gestor-buscar').value);
     const filtro = $('#gestor-filtro').value;
-    const lista = filas.filter(c => {
+    const lista = filas.map(c => ({ c, e: estadoCobro(c) })).filter(({ c, e }) => {
       if (q && !normalizar(c.nombre).includes(q) && !String(c.cedula).includes(q)) return false;
+      if (filtro.startsWith('__g:')) return e.grupo === filtro.slice(4);
       if (filtro === '__sin') return !c.ultima;
       if (filtro === '__sinmes') return c.gestionesMes === 0;
       if (filtro) return c.ultima?.tipo === filtro;
       return true;
-    });
+    }).sort(ORDENES[$('#gestor-orden').value] || ORDENES.prioridad);
     $('#gestor-conteo').textContent = `Mostrando ${lista.length} de ${filas.length} clientes.`;
     const cont = $('#gestor-tabla');
-    if (!filas.length) { cont.innerHTML = '<p class="vacio" style="padding:1rem">Esta cartera aún no tiene clientes cargados.</p>'; return; }
-    if (!lista.length) { cont.innerHTML = '<p class="vacio" style="padding:1rem">Ningún cliente coincide con la búsqueda o el filtro.</p>'; return; }
+    if (!filas.length) { cont.innerHTML = '<p class="vacio">Esta cartera aún no tiene clientes cargados.</p>'; return; }
+    if (!lista.length) { cont.innerHTML = '<p class="vacio">Ningún cliente coincide con la búsqueda o el filtro.</p>'; return; }
     cont.innerHTML = `
-      <table>
-        <caption class="visually-hidden">Clientes de ${esc(cartera.nombre)} con su última gestión</caption>
+      <table class="cola-cobro tabla-resp">
+        <caption class="visually-hidden">Cola de cobro de ${esc(cartera.nombre)}</caption>
         <thead><tr>
-          <th scope="col">Cédula</th><th scope="col">Cliente</th><th scope="col">Teléfono</th>
-          <th scope="col" class="num">Saldo total</th><th scope="col">Última gestión</th>
-          <th scope="col" class="num">Gestiones del mes</th><th scope="col">Acciones</th>
+          <th scope="col">Nombre</th><th scope="col">Cédula</th>
+          <th scope="col" class="num">Total</th><th scope="col">Último resultado de gestión</th>
+          <th scope="col"><span class="visually-hidden">Acción</span></th>
         </tr></thead>
-        <tbody>${lista.map(c => {
+        <tbody>${lista.map(({ c }) => {
           const n = esc(c.nombre);
           return `<tr>
-            <td>${esc(c.cedula)}</td>
-            <th scope="row">${n}</th>
-            <td>${c.telefono ? esc(c.telefono) : '<span class="sin-dato">Sin teléfono</span>'}</td>
-            <td class="num"><strong>${moneda(c.total)}</strong></td>
-            <td>${etiquetaTipo(c.ultima?.tipo)}
-              ${c.ultima ? `<span class="fecha-gestion">${esc(fechaHora(c.ultima.fecha))}</span>
-              <p class="nota-corta" title="${esc(c.ultima.nota)}">${esc(c.ultima.nota)}</p>` : ''}</td>
-            <td class="num">${c.gestionesMes}</td>
-            <td><div class="acciones-fila">
-              <button type="button" class="btn btn-sm" data-accion="gestionar" data-id="${c.id}">Gestionar<span class="visually-hidden"> a ${n}</span></button>
-              <button type="button" class="btn btn-sm btn-wa" data-accion="whatsapp" data-id="${c.id}">WhatsApp<span class="visually-hidden"> a ${n}</span></button>
-            </div></td>
+            <th scope="row" class="celda-titulo">${n}</th>
+            <td data-label="Cédula">${esc(c.cedula)}</td>
+            <td class="num" data-label="Total"><span class="monto">${moneda(c.total)}</span></td>
+            <td class="celda-ancha" data-label="Último resultado">${etiquetaTipo(c.ultima?.tipo)}${c.ultima ? `<span class="fecha-gestion">${esc(fechaHora(c.ultima.fecha))}</span>` : ''}</td>
+            <td class="col-accion col-acciones"><button type="button" class="btn btn-sm" data-accion="gestionar" data-id="${c.id}">Gestionar<span class="visually-hidden"> a ${n}</span></button></td>
           </tr>`;
         }).join('')}</tbody>
       </table>`;
@@ -121,22 +131,36 @@ const Gestor = (() => {
     if (!clienteActual) return;
     const c = clienteActual;
     $('#dlg-titulo').textContent = `Gestión: ${c.nombre}`;
+    const e = estadoCobro(c);
     $('#dlg-cliente').innerHTML = `
-      <dl>
-        <div><dt>Cédula</dt><dd>${esc(c.cedula)}</dd></div>
-        <div><dt>Teléfono</dt><dd>${esc(c.telefono || 'Sin teléfono')}</dd></div>
-        <div><dt>Correo</dt><dd>${esc(c.correo || 'Sin correo')}</dd></div>
-        <div><dt>Estado judicial</dt><dd>${etiquetaEstado(c.estado)}</dd></div>
-        <div><dt>Capital</dt><dd>${moneda(c.capital)}</dd></div>
-        <div><dt>Honorarios</dt><dd>${moneda(c.honorarios)}</dd></div>
-        <div><dt>IVA</dt><dd>${moneda(c.iva)}</dd></div>
-        <div><dt>Total a pagar</dt><dd>${moneda(c.total)}</dd></div>
-        <div><dt>Gestiones este mes</dt><dd>${c.gestionesMes}</dd></div>
-      </dl>`;
+      <div class="ficha">
+        <div class="ficha-deudor">
+          <p class="ficha-estado">${etiquetaCobro(c)} ${etiquetaEstado(c.estado)}</p>
+          <dl class="ficha-datos">
+            <div><dt>Cédula</dt><dd>${esc(c.cedula)}</dd></div>
+            <div><dt>Celular</dt><dd>${esc(c.telefono || 'Sin teléfono')}</dd></div>
+            <div><dt>Correo</dt><dd>${esc(c.correo || 'Sin correo')}</dd></div>
+            <div><dt>Gestiones este mes</dt><dd>${c.gestionesMes}</dd></div>
+          </dl>
+          ${e.grupo === 'promesa' || e.grupo === 'vencida' ? `<p class="ficha-promesa ${GRUPOS_COBRO[e.grupo].clase}">
+            <strong>${e.grupo === 'vencida' ? 'Promesa incumplida' : 'Promesa de pago'}:</strong>
+            ${esc(fechaCorta(c.acuerdo.fechaCompromiso))}${c.acuerdo.valorAcuerdo ? ' · ' + moneda(c.acuerdo.valorAcuerdo) : ''}</p>` : ''}
+        </div>
+        <table class="estado-cuenta">
+          <caption>Estado de cuenta</caption>
+          <tbody>
+            <tr><th scope="row">Capital</th><td class="num">${moneda(c.capital)}</td></tr>
+            <tr><th scope="row">Honorarios de cobranza</th><td class="num">${moneda(c.honorarios)}</td></tr>
+            <tr><th scope="row">IVA sobre honorarios</th><td class="num">${moneda(c.iva)}</td></tr>
+          </tbody>
+          <tfoot><tr><th scope="row">Total a pagar</th><td class="num">${moneda(c.total)}</td></tr></tfoot>
+        </table>
+      </div>`;
     const f = $('#form-gestion');
     f.reset(); limpiarErrores(f);
     $('#fs-tipo').removeAttribute('aria-invalid');
     $('#campos-acuerdo').hidden = true;
+    $('#campos-pago').hidden = true;
     await renderHistorial();
     $('#dlg-gestion').showModal();
     $('#tipo-0').focus();
@@ -145,11 +169,12 @@ const Gestor = (() => {
   async function renderHistorial() {
     const gs = await Datos.gestionesCliente(clienteActual.id);
     $('#dlg-historial').innerHTML = gs.length ? gs.map(g => `
-      <li>
+      <li class="${claseTipo(g.tipo)}-linea">
         <p class="meta">${etiquetaTipo(g.tipo)} <time datetime="${esc(g.fecha)}">${esc(fechaHora(g.fecha))}</time>${g.gestor ? ' · ' + esc(g.gestor) : ''}</p>
         <p class="nota">${esc(g.nota)}</p>
+        ${g.valorPagado ? `<p><strong>Pago:</strong> ${moneda(g.valorPagado)}${g.fechaPago ? ' · ' + esc(fechaCorta(g.fechaPago)) : ''}</p>` : ''}
         ${g.fechaCompromiso || g.valorAcuerdo ? `<p><strong>Acuerdo:</strong> ${esc(fechaCorta(g.fechaCompromiso))}${g.valorAcuerdo ? ' · ' + moneda(g.valorAcuerdo) : ''}</p>` : ''}
-      </li>`).join('') : '<li>Este cliente aún no tiene gestiones.</li>';
+      </li>`).join('') : '<li class="historial-vacio">Este cliente aún no tiene gestiones. Esta será la primera.</li>';
   }
 
   async function guardarGestion(e) {
@@ -160,10 +185,13 @@ const Gestor = (() => {
     const tipo = f.querySelector('input[name="tipo"]:checked')?.value;
     const nota = $('#gestion-nota').value.trim();
     if (!tipo) {
-      $('#tipo-error').textContent = 'Seleccione el tipo de contacto.';
+      $('#tipo-error').textContent = 'Seleccione el resultado del contacto.';
       $('#fs-tipo').setAttribute('aria-invalid', 'true');
     }
-    const errores = nota ? [] : [[$('#gestion-nota'), 'Escriba la nota de la gestión.']];
+    const errores = [];
+    const valorPagado = parseNumero($('#gestion-valor-pagado').value.trim());
+    if (tipo === 'Ya pagó' && !(valorPagado > 0)) errores.push([$('#gestion-valor-pagado'), 'Escriba el valor que pagó el cliente.']);
+    if (!nota) errores.push([$('#gestion-nota'), 'Escriba la nota de la gestión.']);
     if (!tipo) { mostrarErrores(errores); $('#tipo-0').focus(); return; }
     if (mostrarErrores(errores)) return;
 
@@ -177,15 +205,21 @@ const Gestor = (() => {
       const v = $('#gestion-valor').value.trim();
       if (v) g.valorAcuerdo = parseNumero(v);
     }
+    if (tipo === 'Ya pagó') {
+      g.valorPagado = valorPagado;
+      g.fechaPago = $('#gestion-fecha-pago').value || hoyYMD();
+    }
     await DB.agregar('gestiones', g);
     await cargar();
     clienteActual = filas.find(x => x.id === clienteActual.id);
     $('#dlg-gestion').close();
-    avisar(`Gestión "${tipo}" guardada para ${clienteActual.nombre}.`);
+    avisar(tipo === 'Ya pagó'
+      ? `Pago de ${moneda(g.valorPagado)} registrado para ${clienteActual.nombre}.`
+      : `Gestión "${tipo}" guardada para ${clienteActual.nombre}.`);
   }
 
   /* ---------- WhatsApp con un clic ---------- */
-  async function enviarWhatsApp(id, desdeTabla) {
+  async function enviarWhatsApp(id) {
     const c = filas.find(f => f.id === id);
     if (!c) return;
     const tel = telefonoWA(c.telefono);
@@ -205,11 +239,8 @@ const Gestor = (() => {
     });
     await cargar();
     avisar(`WhatsApp abierto para ${c.nombre}. Quedó registrado como gestión.`);
-    if (desdeTabla) enfocarBoton('whatsapp', id);
-    else {
-      clienteActual = filas.find(x => x.id === id);
-      await renderHistorial();
-    }
+    clienteActual = filas.find(x => x.id === id);
+    await renderHistorial();
   }
 
   return { iniciar, refrescar };
