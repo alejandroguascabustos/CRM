@@ -300,6 +300,13 @@
               <button type="button" id="inf-acu-pdf" class="btn btn-sec">Ver e imprimir / PDF</button>
             </div>
           </div>
+          <div class="subcard mt">
+            <h3>Informe de números efectivos</h3>
+            <p class="ayuda">Números con los que se habló con el cliente en todas las carteras (gestiones <strong>Contacto sin acuerdo</strong>, <strong>Acuerdo</strong> o <strong>Ya pagó</strong>): nombre, identificación, cartera y teléfono efectivo.</p>
+            <div class="acciones">
+              <button type="button" id="inf-efe-xls" class="btn">Descargar Excel (.xls)</button>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -392,6 +399,10 @@
         <div id="opciones-tipo" class="opciones-tipo"></div>
         <p id="tipo-error" class="error-campo"></p>
       </fieldset>
+      <div id="tel-elegido" class="tel-elegido" hidden>
+        <span>Número marcado: <strong id="tel-elegido-num"></strong></span>
+        <button type="button" id="btn-cambiar-tel" class="btn btn-sm btn-sec">Cambiar número</button>
+      </div>
       <div id="campos-acuerdo" class="grid-campos" hidden>
         <div class="campo">
           <label for="gestion-fecha-compromiso">Fecha de pago acordada</label>
@@ -423,6 +434,24 @@
     </form>
     <h3 id="h-historial">Historial de cobro</h3>
     <ol id="dlg-historial" class="historial" aria-labelledby="h-historial"></ol>
+  </dialog>
+
+  <dialog id="dlg-telefono" class="dlg-pequeno" aria-labelledby="dlg-tel-titulo">
+    <div class="dlg-cab">
+      <h2 id="dlg-tel-titulo">¿A qué número llamó?</h2>
+    </div>
+    <form id="form-telefono" novalidate>
+      <p class="ayuda">Resultado elegido: <strong id="dlg-tel-tipo"></strong>. El número queda en la gestión y se agrega a los números de contacto del cliente.</p>
+      <div id="tel-conocidos" class="tel-conocidos" role="group" aria-label="Números registrados del cliente"></div>
+      <div class="campo">
+        <label for="tel-marcado">Número marcado <span class="req" aria-hidden="true">*</span></label>
+        <input id="tel-marcado" type="tel" inputmode="tel" autocomplete="off" aria-required="true">
+      </div>
+      <div class="acciones">
+        <button type="submit" class="btn btn-verde">Aceptar</button>
+        <button type="button" id="btn-tel-cancelar" class="btn btn-sec">Cancelar</button>
+      </div>
+    </form>
   </dialog>
 
   <div id="aviso" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>

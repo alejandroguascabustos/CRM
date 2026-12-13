@@ -8,6 +8,10 @@ const $$ = (sel, ctx = document) => Array.from(ctx.querySelectorAll(sel));
 const TIPOS_CONTACTO = [
   'Contacto sin acuerdo', 'Acuerdo', 'Ya pagó', 'No contacto', 'Mensaje de voz', 'WhatsApp', 'Correo', 'Investigación'
 ];
+/** Resultados de gestión que confirman que se habló con el cliente (teléfono efectivo). */
+const TIPOS_EFECTIVOS = ['Contacto sin acuerdo', 'Acuerdo', 'Ya pagó'];
+/** Resultados que vienen de una llamada: al elegirlos se pide el número marcado. */
+const TIPOS_LLAMADA = [...TIPOS_EFECTIVOS, 'No contacto', 'Mensaje de voz'];
 const PLANTILLA_WA = 'Hola {nombre}, le saludamos de parte de {empresa}. Le recordamos que tiene una obligación pendiente por {total}. Responda este mensaje para acordar su pago. Gracias.';
 const IVA = 0.19;
 /** Estado judicial del cliente y porcentaje de honorarios sobre el capital. */
@@ -165,6 +169,21 @@ function leerImagen(file, max = 320) {
     };
     lector.readAsDataURL(file);
   });
+}
+
+/* ===== Teléfonos ===== */
+/** Deja solo los dígitos del número. */
+const limpiarTelefono = tel => String(tel ?? '').replace(/\D/g, '');
+/** Clave para comparar números: ignora espacios, guiones y el indicativo 57 de Colombia. */
+const claveTelefono = tel => { const d = limpiarTelefono(tel); return d.length === 12 && d.startsWith('57') ? d.slice(2) : d; };
+/** Todos los números conocidos del cliente (principal primero), sin repetidos. */
+function telefonosCliente(c) {
+  const vistos = new Set();
+  return [c?.telefono, ...(c?.telefonos || [])].filter(t => {
+    const k = claveTelefono(t);
+    if (!k || vistos.has(k)) return false;
+    vistos.add(k); return true;
+  }).map(t => String(t).trim());
 }
 
 /* ===== WhatsApp ===== */

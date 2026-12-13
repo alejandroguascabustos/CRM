@@ -7,6 +7,9 @@ const Gestor = (() => {
   let cartera = null;
   let filas = [];
   let clienteActual = null;
+  let telMarcado = '';       // número indicado para la gestión que se está registrando
+  let tipoConfirmado = null; // último resultado aceptado (para volver a él si se cancela el número)
+  let telAceptado = false;
 
   function iniciar() {
     $('#opciones-tipo').innerHTML = TIPOS_CONTACTO.map((t, i) => `
@@ -50,11 +53,26 @@ const Gestor = (() => {
     });
     $('#form-gestion').addEventListener('change', e => {
       if (e.target.name !== 'tipo') return;
-      $('#campos-acuerdo').hidden = e.target.value !== 'Acuerdo';
-      $('#campos-pago').hidden = e.target.value !== 'Ya pagó';
-      if (e.target.value === 'Ya pagó' && !$('#gestion-fecha-pago').value) $('#gestion-fecha-pago').value = hoyYMD();
+      mostrarCamposTipo(e.target.value);
+      // Si ya se indicó el número en otro resultado de llamada, se conserva; si no, se pide.
+      if (TIPOS_LLAMADA.includes(e.target.value) && !telMarcado) pedirTelefono(e.target.value);
+      else tipoConfirmado = e.target.value;
     });
     $('#form-gestion').addEventListener('submit', guardarGestion);
+
+    $('#btn-cambiar-tel').addEventListener('click', () => {
+      const tipo = tipoElegido();
+      if (tipo) pedirTelefono(tipo);
+    });
+    $('#form-telefono').addEventListener('submit', aceptarTelefono);
+    $('#btn-tel-cancelar').addEventListener('click', () => $('#dlg-telefono').close());
+    $('#tel-conocidos').addEventListener('click', e => {
+      const b = e.target.closest('button[data-tel]');
+      if (!b) return;
+      $('#tel-marcado').value = b.dataset.tel;
+      $('#form-telefono').requestSubmit();
+    });
+    $('#dlg-telefono').addEventListener('close', telefonoCerrado);
     $('#dlg-wa').addEventListener('click', () => clienteActual && enviarWhatsApp(clienteActual.id));
   }
 
@@ -139,6 +157,8 @@ const Gestor = (() => {
           <dl class="ficha-datos">
             <div><dt>Cédula</dt><dd>${esc(c.cedula)}</dd></div>
             <div><dt>Celular</dt><dd>${esc(c.telefono || 'Sin teléfono')}</dd></div>
+            ${(() => { const otros = telefonosCliente(c).filter(t => claveTelefono(t) !== claveTelefono(c.telefono));
+              return otros.length ? `<div><dt>Otros números</dt><dd>${otros.map(esc).join('<br>')}</dd></div>` : ''; })()}
             <div><dt>Correo</dt><dd>${esc(c.correo || 'Sin correo')}</dd></div>
             <div><dt>Gestiones este mes</dt><dd>${c.gestionesMes}</dd></div>
           </dl>
@@ -159,18 +179,84 @@ const Gestor = (() => {
     const f = $('#form-gestion');
     f.reset(); limpiarErrores(f);
     $('#fs-tipo').removeAttribute('aria-invalid');
-    $('#campos-acuerdo').hidden = true;
-    $('#campos-pago').hidden = true;
+    telMarcado = ''; tipoConfirmado = null;
+    mostrarCamposTipo(null);
     await renderHistorial();
     $('#dlg-gestion').showModal();
     $('#tipo-0').focus();
+  }
+
+  const tipoElegido = () => $('#form-gestion input[name="tipo"]:checked')?.value || null;
+
+  /** Muestra los campos propios del resultado elegido y el número marcado si es una llamada. */
+  function mostrarCamposTipo(tipo) {
+    $('#campos-acuerdo').hidden = tipo !== 'Acuerdo';
+    $('#campos-pago').hidden = tipo !== 'Ya pagó';
+    if (tipo === 'Ya pagó' && !$('#gestion-fecha-pago').value) $('#gestion-fecha-pago').value = hoyYMD();
+    const conTel = TIPOS_LLAMADA.includes(tipo) && !!telMarcado;
+    $('#tel-elegido').hidden = !conTel;
+    $('#tel-elegido-num').textContent = conTel ? telMarcado : '';
+  }
+
+  /** Ventana para indicar a qué número se llamó, con accesos rápidos a los números ya registrados. */
+  async function pedirTelefono(tipo) {
+    const ultimoUsado = (await Datos.gestionesCliente(clienteActual.id)).find(g => g.telefono)?.telefono;
+    const conocidos = telefonosCliente(clienteActual);
+    const f = $('#form-telefono');
+    limpiarErrores(f);
+    $('#dlg-tel-tipo').textContent = tipo;
+    $('#tel-conocidos').innerHTML = conocidos.map(t =>
+      `<button type="button" class="btn btn-sm btn-sec" data-tel="${esc(t)}">${esc(t)}</button>`).join('');
+    $('#tel-marcado').value = telMarcado || ultimoUsado || conocidos[0] || '';
+    telAceptado = false;
+    $('#dlg-telefono').showModal();
+    $('#tel-marcado').focus();
+    $('#tel-marcado').select();
+  }
+
+  function aceptarTelefono(e) {
+    e.preventDefault();
+    const f = e.target;
+    limpiarErrores(f);
+    const input = $('#tel-marcado');
+    const digitos = limpiarTelefono(input.value);
+    if (!digitos) { mostrarErrores([[input, 'Escriba el número al que llamó.']]); return; }
+    if (digitos.length < 7 || digitos.length > 15) {
+      mostrarErrores([[input, 'El número debe tener entre 7 y 15 dígitos.']]); return;
+    }
+    telMarcado = input.value.trim();
+    tipoConfirmado = tipoElegido();
+    telAceptado = true;
+    $('#dlg-telefono').close();
+  }
+
+  /** Al cerrar sin aceptar, se vuelve al resultado anterior para no guardar una llamada sin número. */
+  function telefonoCerrado() {
+    if (!telAceptado) {
+      $$('#form-gestion input[name="tipo"]').forEach(r => { r.checked = r.value === tipoConfirmado; });
+    }
+    const tipo = tipoElegido();
+    mostrarCamposTipo(tipo);
+    const radio = $$('#form-gestion input[name="tipo"]').find(r => r.value === tipo) || $('#tipo-0');
+    radio.focus();
+  }
+
+  /** Agrega el número a los números de contacto del cliente si aún no lo tiene. */
+  async function registrarTelefonoCliente(clienteId, tel) {
+    const c = await DB.obtener('clientes', clienteId);
+    if (!c) return false;
+    if (telefonosCliente(c).some(t => claveTelefono(t) === claveTelefono(tel))) return false;
+    if (String(c.telefono || '').trim()) c.telefonos = [...(c.telefonos || []), tel];
+    else c.telefono = tel; // sin teléfono principal: este pasa a serlo
+    await DB.guardar('clientes', c);
+    return true;
   }
 
   async function renderHistorial() {
     const gs = await Datos.gestionesCliente(clienteActual.id);
     $('#dlg-historial').innerHTML = gs.length ? gs.map(g => `
       <li class="${claseTipo(g.tipo)}-linea">
-        <p class="meta">${etiquetaTipo(g.tipo)} <time datetime="${esc(g.fecha)}">${esc(fechaHora(g.fecha))}</time>${g.gestor ? ' · ' + esc(g.gestor) : ''}</p>
+        <p class="meta">${etiquetaTipo(g.tipo)} <time datetime="${esc(g.fecha)}">${esc(fechaHora(g.fecha))}</time>${g.gestor ? ' · ' + esc(g.gestor) : ''}${g.telefono ? ' · Tel. ' + esc(g.telefono) : ''}</p>
         <p class="nota">${esc(g.nota)}</p>
         ${g.valorPagado ? `<p><strong>Pago:</strong> ${moneda(g.valorPagado)}${g.fechaPago ? ' · ' + esc(fechaCorta(g.fechaPago)) : ''}</p>` : ''}
         ${g.fechaCompromiso || g.valorAcuerdo ? `<p><strong>Acuerdo:</strong> ${esc(fechaCorta(g.fechaCompromiso))}${g.valorAcuerdo ? ' · ' + moneda(g.valorAcuerdo) : ''}</p>` : ''}
@@ -194,12 +280,15 @@ const Gestor = (() => {
     if (!nota) errores.push([$('#gestion-nota'), 'Escriba la nota de la gestión.']);
     if (!tipo) { mostrarErrores(errores); $('#tipo-0').focus(); return; }
     if (mostrarErrores(errores)) return;
+    const esLlamada = TIPOS_LLAMADA.includes(tipo);
+    if (esLlamada && !telMarcado) { pedirTelefono(tipo); return; }
 
     const g = {
       clienteId: clienteActual.id, carteraId, tipo, nota,
       fecha: new Date().toISOString(),
       gestor: Sesion.get()?.nombre || ''
     };
+    if (esLlamada) g.telefono = telMarcado;
     if (tipo === 'Acuerdo') {
       g.fechaCompromiso = $('#gestion-fecha-compromiso').value || '';
       const v = $('#gestion-valor').value.trim();
@@ -210,12 +299,14 @@ const Gestor = (() => {
       g.fechaPago = $('#gestion-fecha-pago').value || hoyYMD();
     }
     await DB.agregar('gestiones', g);
+    const telNuevo = esLlamada && await registrarTelefonoCliente(clienteActual.id, telMarcado);
     await cargar();
     clienteActual = filas.find(x => x.id === clienteActual.id);
     $('#dlg-gestion').close();
-    avisar(tipo === 'Ya pagó'
+    avisar((tipo === 'Ya pagó'
       ? `Pago de ${moneda(g.valorPagado)} registrado para ${clienteActual.nombre}.`
-      : `Gestión "${tipo}" guardada para ${clienteActual.nombre}.`);
+      : `Gestión "${tipo}" guardada para ${clienteActual.nombre}.`)
+      + (telNuevo ? ` El número ${telMarcado} se agregó a sus números de contacto.` : ''));
   }
 
   /* ---------- WhatsApp con un clic ---------- */

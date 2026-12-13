@@ -388,6 +388,13 @@ dialog::backdrop { background: rgba(22, 4, 44, .55); backdrop-filter: blur(3px);
 .dlg-cab .btn-icono:hover { background: rgba(255,255,255,.28); }
 #dlg-gestion > :not(.dlg-cab) { margin-left: 1.5rem; margin-right: 1.5rem; }
 #dlg-historial { margin-bottom: 1.5rem; }
+dialog.dlg-pequeno { width: min(94vw, 440px); }
+#form-telefono { padding: 1.1rem 1.5rem 1.5rem; }
+.tel-conocidos { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .8rem; }
+.tel-conocidos:empty { display: none; }
+.tel-elegido { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem;
+  margin: .6rem 0 1rem; padding: .55rem .8rem; border: 1px solid var(--primario); border-radius: 10px; background: var(--primario-claro); }
+.tel-elegido[hidden] { display: none; }
 .dlg-cliente { margin-top: 1.1rem; margin-bottom: 1.1rem; }
 .dlg-cliente dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .5rem; margin: 0; }
 .dlg-cliente dl div { background: #f7f3fb; border: 1px solid #ebe4f3; border-radius: 10px; padding: .5rem .75rem; }

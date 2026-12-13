@@ -46,6 +46,7 @@ const Admin = (() => {
     $('#inf-det-pdf').addEventListener('click', () => informeDetallado('pdf'));
     $('#inf-acu-csv').addEventListener('click', () => informeAcuerdos('csv'));
     $('#inf-acu-pdf').addEventListener('click', () => informeAcuerdos('pdf'));
+    $('#inf-efe-xls').addEventListener('click', informeNumerosEfectivos);
     $('#inf-empresa').addEventListener('change', renderClientesInforme);
     $('#inf-ind-csv').addEventListener('click', () => informeIndividual(Number($('#inf-cliente').value), 'csv'));
     $('#inf-ind-pdf').addEventListener('click', () => informeIndividual(Number($('#inf-cliente').value), 'pdf'));
@@ -737,6 +738,47 @@ const Admin = (() => {
         </tr></tfoot>
       </table>`;
     abrirInforme('Informe de acuerdos de pago', cartera, cuerpo);
+  }
+
+  /**
+   * Teléfonos con los que se logró hablar con el cliente, en todas las carteras.
+   * Sale el número marcado en cada gestión de contacto real; las gestiones antiguas que no lo
+   * guardaron usan el teléfono principal del cliente. Una fila por cliente y número distinto.
+   */
+  async function informeNumerosEfectivos() {
+    const [listaCarteras, clientes, gestiones] = await Promise.all([
+      Datos.carteras(), DB.todos('clientes'), DB.todos('gestiones')
+    ]);
+    const nombreCartera = new Map(listaCarteras.map(c => [c.id, c.nombre]));
+    const porId = new Map(clientes.filter(c => nombreCartera.has(c.carteraId)).map(c => [c.id, c]));
+    const vistos = new Set();
+    const filas = [];
+    gestiones
+      .filter(g => TIPOS_EFECTIVOS.includes(g.tipo) && porId.has(g.clienteId))
+      .sort((a, b) => b.fecha.localeCompare(a.fecha))
+      .forEach(g => {
+        const c = porId.get(g.clienteId);
+        const tel = String(g.telefono || c.telefono || '').trim();
+        const clave = `${c.id}|${claveTelefono(tel)}`;
+        if (!tel || vistos.has(clave)) return;
+        vistos.add(clave);
+        filas.push([c.nombre, String(c.cedula ?? ''), nombreCartera.get(c.carteraId), tel]);
+      });
+    filas.sort((a, b) => a[2].localeCompare(b[2], 'es') || a[0].localeCompare(b[0], 'es'));
+    if (!filas.length) { alerta('Ningún cliente tiene gestiones de contacto efectivo con teléfono registrado.'); return; }
+
+    const rows = [['Nombre', 'Identificación', 'Cartera', 'Teléfono efectivo'], ...filas];
+    const nombreArchivo = `informe_numeros_efectivos_${hoyArchivo()}`;
+    if (window.XLSX) {
+      const hoja = XLSX.utils.aoa_to_sheet(rows);
+      hoja['!cols'] = [{ wch: 30 }, { wch: 16 }, { wch: 28 }, { wch: 18 }];
+      const libro = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(libro, hoja, 'Números efectivos');
+      XLSX.writeFile(libro, nombreArchivo + '.xls', { bookType: 'biff8' });
+    } else {
+      descargar(nombreArchivo + '.csv', aCSV(rows));
+    }
+    avisar(`Informe de números efectivos descargado (${filas.length} números).`);
   }
 
   async function informeIndividual(id, formato) {
