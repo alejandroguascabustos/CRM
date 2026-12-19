@@ -16,7 +16,7 @@ Usa **IndexedDB**, la base de datos que viene en el navegador. Tablas:
 | `carteras` | empresa, NIT, logo, plantilla de WhatsApp |
 | `clientes` | cédula (única por cartera), nombre, teléfono, correo, estado judicial (prejurídico o jurídico), capital, honorarios, IVA |
 | `gestiones` | cliente, fecha, tipo de contacto, nota, gestor, acuerdo (fecha y valor) |
-| `config` | clave de administrador |..
+| `config` | clave de administrador |...
 
 Los datos se quedan en el navegador y el equipo donde se usan. Descargue un **respaldo** (.json) con frecuencia desde *Configuración*; con ese archivo se restauran los datos o se pasan a otro equipo.
 
